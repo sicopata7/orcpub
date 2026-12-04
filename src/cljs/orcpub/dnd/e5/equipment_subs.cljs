@@ -88,12 +88,24 @@
    (get custom-item-map id)))
 
 (reg-sub
- ::char5e/sorted-items
+ ::mi5e/all-expanded-items
  :<- [::mi5e/expanded-custom-items]
  (fn [custom-items _]
+   ;; lista COMPLETA (sin dedup): alimenta los mapas de busqueda para que
+   ;; TODAS las :key (incluidas variantes expandidas) sigan resolviendo
+   ;; para las fichas ya existentes.
    (concat
     custom-items
     @sorted-items)))
+
+(reg-sub
+ ::char5e/sorted-items
+ :<- [::mi5e/all-expanded-items]
+ (fn [all-items _]
+   ;; lista VISIBLE deduplicada por :key / identidad visible: SRD + custom +
+   ;; homebrew pueden traer el mismo objeto; las :key persistidas en fichas
+   ;; NO se tocan (los mapas de arriba conservan todas las claves).
+   (mi5e/dedup-items all-items)))
 
 (reg-sub
  ::mi5e/custom-weapons
@@ -107,11 +119,12 @@
  ::mi5e/custom-and-standard-weapons
  :<- [::mi5e/custom-weapons]
  (fn [custom-weapons _]
-   (concat
-    (map
-     (fn [{:keys [::mi5e/name] :as i}]
-       (assoc i :name name))
-     custom-weapons) weapon5e/weapons)))
+   (mi5e/dedup-items
+    (concat
+     (map
+      (fn [{:keys [::mi5e/name] :as i}]
+        (assoc i :name name))
+      custom-weapons) weapon5e/weapons))))
 
 (reg-sub
  ::mi5e/custom-and-standard-weapons-map
@@ -121,17 +134,17 @@
 
 (reg-sub
  ::mi5e/magic-weapons
- :<- [::char5e/sorted-items]
- (fn [sorted-items _]
+ :<- [::mi5e/all-expanded-items]
+ (fn [all-items _]
    (sequence
     mi5e/magic-weapon-xform
-    sorted-items)))
+    all-items)))
 
 (reg-sub
  ::mi5e/all-weapons
  :<- [::mi5e/magic-weapons]
  (fn [magic-weapons]
-   (concat magic-weapons weapon5e/weapons)))
+   (mi5e/dedup-items (concat magic-weapons weapon5e/weapons))))
 
 ;; Unused — melee-only filter. UI filters inline. Restore if a melee-only view is added.
 #_(reg-sub
@@ -199,11 +212,11 @@
 
 (reg-sub
  ::mi5e/magic-armor
- :<- [::char5e/sorted-items]
- (fn [sorted-items _]
+ :<- [::mi5e/all-expanded-items]
+ (fn [all-items _]
    (sequence
     mi5e/magic-armor-xform
-    sorted-items)))
+    all-items)))
 
 (reg-sub
  ::mi5e/magic-armor-map
@@ -213,11 +226,11 @@
 
 (reg-sub
  ::mi5e/other-magic-items
- :<- [::char5e/sorted-items] ;function relies on state of this sub
- (fn [sorted-items _]
+ :<- [::mi5e/all-expanded-items]
+ (fn [all-items _]
    (sequence
     mi5e/other-magic-items-xform
-    sorted-items)))
+    all-items)))
 
 (reg-sub
  ::mi5e/all-armor-map

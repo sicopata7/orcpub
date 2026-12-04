@@ -142,7 +142,10 @@
 
 (def class->local-store-interceptor (after class->local-store))
 
-(def plugins->local-store-interceptor (after plugins->local-store))
+(def plugins->local-store-interceptor
+  ;; plugins->local-store (db.cljs) writes the localStorage cache AND syncs
+  ;; the library to the server via PUT /api/homebrew (DM only, 403 otherwise).
+  (after plugins->local-store))
 
 (def set-changed (->interceptor
                   :id :set-changed
@@ -217,9 +220,7 @@
   ;; Restore every homebrew builder's in-progress item (one cofx, driven by
   ;; db/builder-wip-stores) so WIP survives a refresh in ALL builders, not just class.
   (inject-cofx :local-store-builder-items)
-  (inject-cofx ::e5/plugins)
-  ;; AFTER ::e5/plugins — that cofx reconciles/writes plugins:rejected, and
-  ;; this reads the result into app-db for the reactive repair panel.
+  ;; Homebrew library comes from GET /homebrew (:plugins), not localStorage.
   (inject-cofx ::e5/rejected-plugins)
   (inject-cofx ::combat/tracker-item)
   check-spec-interceptor]
@@ -228,20 +229,26 @@
               local-store-user
               local-store-magic-item
               local-store-builder-items
-              ::e5/plugins
               ::e5/rejected-plugins
               ::combat/tracker-item]} _]
-   {:db (if (seq db)
-          db
-          (cond-> default-value
-            plugins (assoc :plugins plugins)
-            (seq rejected-plugins) (assoc :quarantined-plugins rejected-plugins)
-            local-store-character (assoc :character local-store-character)
-            local-store-user (update :user-data merge local-store-user)
-            local-store-magic-item (assoc ::mi/builder-item local-store-magic-item)
-            ;; Restore in-progress builder WIP (all builders) across refresh.
-            (seq local-store-builder-items) (merge local-store-builder-items)
-            tracker-item (assoc ::combat/tracker-item tracker-item)))}))
+   (let [new-db (if (seq db)
+                  db
+                  (cond-> default-value
+                    (seq rejected-plugins) (assoc :quarantined-plugins rejected-plugins)
+                    local-store-character (assoc :character local-store-character)
+                    local-store-user (update :user-data merge local-store-user)
+                    local-store-magic-item (assoc ::mi/builder-item local-store-magic-item)
+                    ;; Restore in-progress builder WIP (all builders) across refresh.
+                    (seq local-store-builder-items) (merge local-store-builder-items)
+                    tracker-item (assoc ::combat/tracker-item tracker-item)))]
+     ;; Boot (F5 con sesion restaurada): carga inmediata del homebrew del
+     ;; servidor (GET /api/homebrew) para que :plugins venga de Datomic Pro y
+     ;; no quede en el mapa vacio por defecto mientras responde
+     ;; :verify-user-session. ::homebrew-loaded sobrescribe :plugins y
+     ;; localStorage con lo que devuelve el servidor.
+     (cond-> {:db new-db}
+       (event-utils/auth-token db) (assoc :dispatch-n [[:orcpub.dnd.e5.db/load-homebrew-from-server]
+                                                          [:orcpub.dnd.e5.db/load-encounters-from-server]])))))
 
 (defn reset-character [_ _]
   (char5e/set-class t5e/character :barbarian 0 (class5e/barbarian-option [] {} {} {} {})))
@@ -748,8 +755,13 @@
          (if (nil? explanation)
            (let [new-plugins (assoc-in plugins
                                        [option-pack plugin-key key]
-                                       item-with-key)]
-             {:dispatch-n [[::e5/set-plugins new-plugins]
+                                       item-with-key)
+                 ;; Encuentros: persistir TAMBIEN en el servidor (Datomic Pro,
+                 ;; /dnd/5e/encounters) para que sobrevivan a F5/cambio de dispositivo.
+                 server-sync (when (= plugin-key ::e5/encounters)
+                               [:orcpub.dnd.e5.db/save-encounter-to-server
+                                {:key key :name name :data item-with-key}])]
+             {:dispatch-n (cond-> [[::e5/set-plugins new-plugins]
                            [:set-builder-field-errors {}]
                            [:show-warning-message
                             [:div [:span.f-w-b.f-s-18.red "IMPORTANT!: "]
@@ -758,7 +770,7 @@
                              [:span.pointer.underline.black
                               {:on-click #(dispatch [::e5/export-plugin option-pack (new-plugins option-pack)])}
                               "here"]]
-                            60000]]})
+                            60000]] server-sync (conj server-sync))})
            (builder-field-error-fx type-name explanation item error-message anyway-event-key)))))
 
     ;; Save-anyway: placeholder-fill the blocking fields (option source, name,
@@ -777,13 +789,16 @@
              sanitized (orcbrew-val/sanitize-item-names filled-item type-name)
              src (if (s/blank? option-pack) "Unsorted Homebrew" option-pack)
              item-with-key (assoc sanitized :option-pack src)
-             new-plugins (assoc-in (:plugins db) [src plugin-key (:key item-with-key)] item-with-key)]
-         {:dispatch-n [[::e5/set-plugins new-plugins]
+             new-plugins (assoc-in (:plugins db) [src plugin-key (:key item-with-key)] item-with-key)
+             server-sync (when (= plugin-key ::e5/encounters)
+                           [:orcpub.dnd.e5.db/save-encounter-to-server
+                            {:key (:key item-with-key) :name (:name item-with-key) :data item-with-key}])]
+         {:dispatch-n (cond-> [[::e5/set-plugins new-plugins]
                        [:set-builder-field-errors {}]
                        [:show-warning-message
                         (str type-name " saved to My Content under \"" src
                              "\" with placeholders for missing fields. Review it "
-                             "and re-export before sharing.")]]})))))
+                             "and re-export before sharing.")]] server-sync (conj server-sync))})))))
 
 (reg-save-homebrew
  "Spell"
@@ -956,7 +971,15 @@
   (reg-event-fx
    event-key
    (fn [{:keys [db]} [_ {:keys [key option-pack]}]]
-     {:dispatch [::e5/set-plugins (update-in (:plugins db) [option-pack plugin-key] dissoc key)]})))
+     (let [;; Si es un encuentro, localizar su :db/id en el servidor para
+           ;; borrarlo también de /dnd/5e/encounters (persistencia en Datomic).
+           server-id (when (= plugin-key ::e5/encounters)
+                       (some (fn [e] (when (= (str (:key e))
+                                             (if (keyword? key) (name key) (str key)))
+                                      (:db/id e)))
+                             (:server-encounters db)))]
+       {:dispatch-n (cond-> [[::e5/set-plugins (update-in (:plugins db) [option-pack plugin-key] dissoc key)]]
+                      server-id (conj [:orcpub.dnd.e5.db/delete-encounter-from-server server-id]))}))))
 
 (reg-delete-homebrew
  ::spells/delete-spell
@@ -1342,7 +1365,8 @@
 (reg-event-fx
  :follow-user
  (fn [{:keys [db]} [_ username]]
-   (let [path (routes/path-for routes/follow-user-route :user username)]
+   (let [path (or (routes/safe-path-for routes/follow-user-route :user username)
+                  (str "/following/users/" username))]
      {:dispatch [:set-user (update (:user db) :following conj username)]
       :http {:method :post
              :headers (authorization-headers db)
@@ -1412,6 +1436,45 @@
  (fn [db _]
    (dissoc db :email-change-sent? :email-change-error)))
 
+;; ─── Change Password (Mi cuenta) ─────────────────────────────────
+;; POST /api/account/change-password {:current-password :new-password}
+;; El servidor responde 401 {:error :wrong-current-password} si la actual no
+;; coincide y 400 {:error :password-too-short} si la nueva es muy corta.
+;; OJO: el fx :http trata el 401 como sesion caducada (route-to-login), asi que
+;; aqui se intercepta con :on-unauthorized para mostrar el error en la pagina.
+(reg-event-fx
+ :change-password
+ (fn [{:keys [db]} [_ {:keys [current-password new-password]}]]
+   {:db (dissoc db :password-change-sent? :password-change-error)
+    :http {:method :post
+           :headers (authorization-headers db)
+           :url (backend-url "/api/account/change-password")
+           :transit-params {:current-password current-password
+                            :new-password new-password}
+           :on-success [:change-password-success]
+           :on-unauthorized [:change-password-failure]
+           :on-failure [:change-password-failure]}}))
+
+(reg-event-db
+ :change-password-success
+ (fn [db _]
+   (-> db
+       (assoc :password-change-sent? true)
+       (dissoc :password-change-error))))
+
+(reg-event-db
+ :change-password-failure
+ (fn [db [_ response]]
+   ;; :body puede venir como mapa Transit (keywords) o JSON (strings):
+   ;; se normaliza a keyword para traducirlo en la vista via i18n.
+   (assoc db :password-change-error
+          (keyword (get-in response [:body :error])))))
+
+(reg-event-db
+ :change-password-clear
+ (fn [db _]
+   (dissoc db :password-change-sent? :password-change-error)))
+
 ;; ─── Email Preferences ─────────────────────────────────────────────
 
 (reg-event-fx
@@ -1437,7 +1500,8 @@
 (reg-event-fx
  :unfollow-user
  (fn [{:keys [db]} [_ username]]
-   (let [path (routes/path-for routes/follow-user-route :user username)]
+   (let [path (or (routes/safe-path-for routes/follow-user-route :user username)
+                  (str "/following/users/" username))]
      {:dispatch-n [[:set-user (update (:user db) :following #(remove (partial = username) %))]
                    [::char5e/remove-user-characters username]]
       :http {:method :delete
@@ -1458,8 +1522,8 @@
           class-key)))
 
 (defn set-character [db [_ character]]
-  ;; db :plugins are already hydrated here — ::e5/plugins is a sync cofx at
-  ;; :initialize-db, so the reconciler can trust loaded-class-keys.
+  ;; db :plugins is whatever GET /homebrew has written so far (async). The
+  ;; reconciler uses the classes loaded at this moment.
   (let [{:keys [character]}
         (content-recon/reconcile-spell-selection-keys
          character
@@ -1875,11 +1939,15 @@
 (reg-event-fx
  :verify-user-session
  (fn [{:keys [db]} _]
-   (if (:token (:user-data db))
+   (if (event-utils/auth-token db)
      (do (go (let [response (<! (http/get (url-for-route routes/user-route)
                                           {:headers (authorization-headers db)}))]
                (case (:status response)
-                 200 nil
+                 200 (do (dispatch [:set-user-data {:user-data (:body response)}])
+                         ;; load the global server homebrew library so every
+                         ;; DM/Jugador sees the shared .orcbrew content after F5
+                         (dispatch [:orcpub.dnd.e5.db/load-homebrew-from-server])
+                         (dispatch [:orcpub.dnd.e5.db/load-encounters-from-server]))
                  401 (do (dispatch [:clear-login])
                          (dispatch [:set-loading false]))
                  nil)))
@@ -2038,7 +2106,7 @@
  :http
  (fn [{:keys [on-success on-failure on-unauthorized auth-token] :as cfg}]
    (let [final-cfg (if auth-token
-                     (assoc-in cfg [:headers "Authorization"] (str "Token " auth-token))
+                     (assoc-in cfg [:headers "Authorization"] (str "Bearer " auth-token))
                      cfg)]
      (go (let [response (<! (http/request final-cfg))]
            (dispatch [:set-loading false])
@@ -2066,10 +2134,13 @@
    {:db (update db :user-data merge (-> response :body))
     :dispatch [:route (or
                        (:return-route db)
-                       routes/dnd-e5-char-builder-route)]}))
+                       routes/dnd-e5-char-builder-route)]
+    ;; after login, load the global server homebrew library (GET /api/homebrew)
+    :dispatch-n [[:orcpub.dnd.e5.db/load-homebrew-from-server]
+                [:orcpub.dnd.e5.db/load-encounters-from-server]]}))
 
 (defn show-old-account-message []
-  [:show-login-message [:div  "There is no account for the email or username, please double-check it. Usernames and passwords are case sensitive, email addresses are not. You can also try to " [:a {:href (routes/path-for routes/register-page-route)} "register"] "."]])
+  [:show-login-message [:div  "There is no account for the email or username, please double-check it. Usernames and passwords are case sensitive, email addresses are not. You can also try to " [:span "registrarse"] "."]])
 
 (defn dispatch-login-failure [message]
   {:dispatch-n [[:clear-login]
@@ -2116,9 +2187,11 @@
 (reg-event-fx
  :login
  (fn [{:keys [db]} [_ params backtrack?]]
+   ;; El campo Usuario se recorta (trim) antes de enviarse; el servidor lo
+   ;; trata case-insensitive. La contrasena se envia TAL CUAL (case-sensitive).
    {:http {:method :post
            :url login-url
-           :json-params params
+           :json-params (update params :username #(some-> % s/trim))
            :on-success [:login-success backtrack?]
            :on-unauthorized [:login-failure]}}))
 
@@ -2200,17 +2273,19 @@
  (fn [{:keys [db]} [_ username]]
    {:http {:method :get
            :url (backend-url (bidi/path-for routes/routes routes/check-username-route))
-           :query-params {:username username}
+           :query-params {:username (some-> username s/trim)}
            :on-success [:username-taken]}}))
 
 (reg-event-fx
  :register
  (fn [{:keys [db]} [_ params backtrack?]]
-   (let [registration-form (:registration-form db)]
+   (let [registration-form (:registration-form db)
+         ;; Solo se recorta (trim) el Usuario; email y contrasena van tal cual.
+         form (update registration-form :username #(some-> % s/trim))]
      {:db (assoc db :temp-email (:email registration-form))
       :http {:method :post
              :url (backend-url (bidi/path-for routes/routes routes/register-route))
-             :json-params registration-form
+             :json-params form
              :on-success [:register-success backtrack?]
              :on-failure [:register-failure]}})))
 
@@ -2432,7 +2507,8 @@
                   (remove #(-> % :db/id (= id)) chars)))
     :http {:method :delete
            :auth-token (get-auth-token db)
-           :url (backend-url (routes/path-for routes/dnd-e5-char-route :id id))
+           :url (backend-url (or (routes/safe-path-for routes/dnd-e5-char-route :id id)
+                                 (str "/dnd/5e/characters/" id)))
            :on-success [:delete-character-success]}}))
 
 (reg-event-fx
@@ -5690,3 +5766,5 @@
       ::char5e/newb-char-data (peek newb-char-data)
       ::char5e/question-history {:questions (pop questions)
                                  :newb-char-data (pop newb-char-data)}))))
+
+

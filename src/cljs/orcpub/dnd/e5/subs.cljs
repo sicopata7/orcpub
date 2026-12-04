@@ -229,10 +229,46 @@
  (fn [db _]
    (:template db)))
 
+(reg-event-db
+ :receive-homebrew
+ (fn [db [_ plugins]]
+   (assoc db :plugins (if (seq plugins) plugins {"Default Option Source" {}}))))
+
 (reg-sub
- :plugins
+ :user-role
  (fn [db _]
-   (:plugins db)))
+   (-> db :user-data :user-data :role)))
+
+(reg-sub
+ :is-dm?
+ :<- [:user-role]
+ (fn [role _]
+   (= "DM" (some-> role name))))
+
+(reg-sub-raw
+ :plugins
+ (fn [app-db _]
+   ;; Global homebrew library lives on the server (GET /api/homebrew, persisted
+   ;; in Datomic Pro). We ask for Transit so keyword keys survive the round
+   ;; trip; the server answers 200 {} until a DM saves content via PUT.
+   (when (event-utils/auth-token @app-db)
+     (go (let [response (<! (http/get "/api/homebrew"
+                                      {:headers (merge {"Accept" "application/transit+json"}
+                                                       (auth-headers @app-db))}))]
+           (handle-api-response response
+             #(let [body (:body response)]
+                (if (and (map? body)
+                         (not (http/decode-failed? body))
+                         (not (contains? body :decode-error))
+                         (not (contains? body :error))
+                         (not (contains? body :raw)))
+                  (dispatch [:receive-homebrew body])
+                  ;; decode-error marker: never write it into :plugins
+                  (dispatch [:show-error-message "No se pudo decodificar el homebrew del servidor. Se mantiene la copia local."])))
+             :on-401 (fn [])
+             :context "fetch homebrew"))))
+   (ra/make-reaction
+    (fn [] (get @app-db :plugins {})))))
 
 (reg-sub
  :page
@@ -283,6 +319,16 @@
  :email-change-error
  (fn [db _]
    (:email-change-error db)))
+
+(reg-sub
+ :password-change-sent?
+ (fn [db _]
+   (:password-change-sent? db)))
+
+(reg-sub
+ :password-change-error
+ (fn [db _]
+   (:password-change-error db)))
 
 (defn built-template [template selected-plugin-options]
   template
@@ -391,7 +437,7 @@
 (reg-sub-raw
   ::char5e/characters
   (fn [app-db [_ login-optional?]]
-    (when (:token (:user-data @app-db))
+    (when (event-utils/auth-token @app-db)
       (go (dispatch [:set-loading true])
           (let [response (<! (http/get (url-for-route routes/dnd-e5-char-summary-list-route)
                                        {:headers (auth-headers @app-db)}))]
@@ -406,7 +452,7 @@
 (reg-sub-raw
   ::party5e/parties
   (fn [app-db [_ login-optional?]]
-    (when (:token (:user-data @app-db))
+    (when (event-utils/auth-token @app-db)
       (go (dispatch [:set-loading true])
           (let [response (<! (http/get (url-for-route routes/dnd-e5-char-parties-route)
                                        {:headers (auth-headers @app-db)}))]
@@ -421,7 +467,7 @@
 (reg-sub-raw
   :user
   (fn [app-db [_ required?]]
-    (when (:token (:user-data @app-db)) ;; guard: skip HTTP when not logged in
+    (when (event-utils/auth-token @app-db) ;; guard: skip HTTP when not logged in
      (go (let [hdrs (auth-headers @app-db)
               response (<! (http/get (url-for-route routes/user-route) {:headers hdrs}))]
           (handle-api-response response
@@ -454,7 +500,7 @@
 (reg-sub-raw
   ::folder5e/folders
   (fn [app-db _]
-    (when (:token (:user-data @app-db))
+    (when (event-utils/auth-token @app-db)
       (go (dispatch [:set-loading true])
           (let [response (<! (http/get (url-for-route routes/dnd-e5-char-folders-route)
                                        {:headers (auth-headers @app-db)}))]
@@ -517,7 +563,10 @@
         (go (dispatch [:set-loading true])
             (let [response (<! (http/get (url-for-route
                                            routes/dnd-e5-char-route
-                                           :id int-id)))]
+                                           :id int-id)
+                                          ;; GET /dnd/5e/characters/:id exige auth (RBAC):
+                                          ;; enviar siempre el token Bearer.
+                                          {:headers (auth-headers @app-db)}))]
               (dispatch [:set-loading false])
               (handle-api-response response
                 #(let [body (:body response)]

@@ -42,6 +42,8 @@
             [orcpub.template :as template]
             [orcpub.dnd.e5.options :as opt]
             [orcpub.dnd.e5.events :as events]
+            [orcpub.dnd.e5.campaigns :as campaigns]
+            [orcpub.i18n :as i18n]
             [orcpub.fork.integrations :as integrations]
             [orcpub.fork.branding :as branding]
             [orcpub.fork.splash :as splash]
@@ -54,6 +56,8 @@
             [camel-snake-kebab.core :as csk])
   #_(:require-macros [cljs.core.async.macros :refer [go]]))
 
+(declare can-edit-character?)
+
 ;; the `amount` of "uses" an action may have before it warrants
 ;; using a dropdown instead of a list of checkboxes
 (def actions-amount-many 5)
@@ -61,6 +65,37 @@
 (def text-color "#484848")
 
 (def orange "#f0a100")
+
+(defn ui
+  "Traduce una etiqueta UI inglesa hardcodeada al idioma activo (ES por defecto).
+  En :en devuelve el texto ingles original (fallback 100% seguro)."
+  [en]
+  (i18n/t-label :ui
+                (keyword (-> (csk/->kebab-case (s/lower-case (str en)))
+                             (s/replace #"[^a-z0-9-]+" "-")
+                             (s/replace #"^-+|-+$" "")
+                             s/trim))
+                en))
+
+(defn lang-selector
+  "Selector ES | EN de la barra superior. Persiste en localStorage (\"orcpub_lang\",
+  ES por defecto) y cambia el idioma en vivo via [::i18n/set-lang]."
+  []
+  (let [lang-sub (subscribe [::i18n/lang])
+        lang (if lang-sub @lang-sub :es)]
+    [:div#lang-selector.flex.align-items-c.b-rad-5.m-r-10
+     {:style {:background-color "rgba(0,0,0,0.4)"
+              :padding "5px 10px"
+              :font-size "14px"
+              :font-weight "bold"}}
+     (for [l [:es :en]]
+       ^{:key l}
+       [:span.pointer.m-l-5.m-r-5
+        {:style (when (= l lang) {:color "#f0a100" :text-decoration "underline"})
+         :on-click (fn [e]
+                     (.stopPropagation e)
+                     (dispatch [::i18n/set-lang l]))}
+        (s/upper-case (name l))])]))
 
 (def input-style
   {:height "38px"
@@ -225,8 +260,19 @@
      [:div.b-rad-5.flex.align-items-c.p-l-10.p-r-10.p-t-5.p-b-5.f-s-16 {:style login-style-menu }
       [:div.user-icon [svg-icon "orc-head" 35 ""]]
       (if username
-        [:span.f-w-b.t-a-r
-         (when (not @(subscribe [:mobile?])) [:span.m-r-5 username])]
+        [:span.f-w-b.t-a-r.flex.align-items-c
+         (when (not @(subscribe [:mobile?])) [:span.m-r-5 username])
+         ;; Defensive deref: re-frame's subscribe returns undefined when the
+         ;; query-id has no registered handler, and @undefined throws
+         ;; "No protocol method IDeref.-deref defined for type undefined".
+         ;; Bind the subscription first, deref only when non-nil, and use the
+         ;; fully-qualified keyword matching the reg-sub in campaigns.cljs.
+         (when-let [role-sub (subscribe [:orcpub.dnd.e5.campaigns/user-role])]
+           (when-let [role @role-sub]
+           [:span.b-rad-5.f-s-10.f-w-b
+            {:style {:background-color "#f0a100" :color "#1a1a1a"
+                     :padding "2px 6px"}}
+            (str role)]))]
         [:span.pointer.flex.flex-column.align-items-end
          [:span.white.f-w-b.m-l-5
           {:on-click dispatch-route-to-login}
@@ -421,6 +467,9 @@
 (defn route-to-my-encounters-page []
   (dispatch [:route routes/dnd-e5-my-encounters-route]))
 
+(defn route-to-campaigns-page []
+  (dispatch [:route routes/campaigns-page-route]))
+
 (def logo [:a {:href "/" } [:img.h-60.pointer
            {:src branding/logo-path}]])
 
@@ -447,10 +496,11 @@
                     :value search-text
                     :on-key-press search-input-keypress
                     :on-change set-search-text
-                    :placeholder "search"}]])
+                    :placeholder (ui "search")}]])
                [:div.p-r-10.pointer
                 {:on-click open-orcacle}
                 [svg-icon "magnifying-glass" (if mobile? 32 48) ""]]]])
+           [lang-selector]
            [user-header-view]]]]]
        [:div.container
         [:div.content
@@ -473,7 +523,7 @@
                 (social-icon "discord" url))])]
           [:div.flex.m-b-5.m-t-5.justify-cont-s-b.app-header-menu
            [header-tab
-            "characters"
+            (i18n/t-label :ui :characters "Characters")
             "battle-gear"
             route-to-character-list-page
             false
@@ -486,7 +536,7 @@
             {:name "Parties"
              :route routes/dnd-e5-char-parties-page-route}]
            [header-tab
-            "spells"
+            (i18n/t-label :ui :spells "Spells")
             "spell-book"
             route-to-spell-list-page
             false
@@ -497,7 +547,7 @@
             {:name "Spell Builder"
              :route routes/dnd-e5-spell-builder-page-route}]
            [header-tab
-            "monsters"
+            (i18n/t-label :ui :monsters "Monsters")
             "spiked-dragon-head"
             route-to-monster-list-page
             false
@@ -508,7 +558,7 @@
             {:name "Monster Builder"
              :route routes/dnd-e5-monster-builder-page-route}]
            [header-tab
-            "items"
+            (i18n/t-label :ui :items "Items")
             "all-for-one"
             route-to-item-list-page
             false
@@ -521,7 +571,7 @@
             {:name "Item Builder"
              :route routes/dnd-e5-item-builder-page-route}]
            [header-tab
-            "encounters"
+            (i18n/t-label :ui :encounters "Encounters")
             "dungeon-gate"
             route-to-my-encounters-page
             false
@@ -543,7 +593,7 @@
                     device-type]
                    splash/header-generator-entries))
            [header-tab
-            "My Content"
+            (i18n/t-label :ui :my-content "My Content")
             "beer-stein"
             route-to-my-content-page
             false
@@ -572,7 +622,15 @@
             {:name "Pact Boon Builder"
              :route routes/dnd-e5-boon-builder-page-route}
             {:name "Selection Builder"
-             :route routes/dnd-e5-selection-builder-page-route}]]]]]]))
+             :route routes/dnd-e5-selection-builder-page-route}]
+           (when @(subscribe [:username])
+             [header-tab
+              (i18n/t-label :ui :campaigns "Campañas")
+              "compass"
+              route-to-campaigns-page
+              false
+              (= routes/campaigns-page-route (or (:handler active-route) active-route))
+              device-type])]]]]]))
 
 (def registration-content-style
   {:background-color :white
@@ -939,7 +997,7 @@
                    :style {:color text-color}} "Privacy Policy"]]]])))
 
 (defn route-to-register-page []
-  (dispatch [:route routes/register-page-route {:secure true :no-return? true}]))
+  (js/alert "El registro de usuarios está desactivado en esta instancia privada."))
 
 (defn route-to-reset-password-page []
   (dispatch [:route routes/send-password-reset-page-route {:secure? true :no-return? true}]))
@@ -987,8 +1045,8 @@
             [:div.m-t-20
              [:span "Don't have a login? "][:br][:br]
              [:span.orange.underline.pointer
-              {:on-click route-to-register-page}
-              "REGISTER NOW"]]
+              {:on-click #(js/alert "El registro de usuarios está desactivado en esta instancia privada.")}
+              "REGISTRO DESACTIVADO"]]
             [:div.m-t-20
              [:span "Forgot your password? "][:br][:br]
              [:span.orange.underline.pointer
@@ -1175,13 +1233,14 @@
             attunement) "or")))
    ")"))
 
-(defn item-summary [{:keys [::mi/owner ::mi/name ::mi/type ::mi/item-subtype ::mi/rarity ::mi/attunement] :as item}]
+(defn item-summary [{:keys [::mi/owner ::mi/name ::mi/type ::mi/item-subtype ::mi/rarity ::mi/attunement key] :as item}]
+  (let [name (i18n/t-label :magic-items key (i18n/by-name name))]
   (when item
     [:div.p-b-20.flex.align-items-c
      (when owner
        [:div.m-r-5 [svg-icon "beer-stein" 24]])
      [:div
-      [:span.f-s-24.f-w-b (or (:name item) name)]
+      [:span.f-s-24.f-w-b name]
       [:div.f-s-16.i.f-w-b.opacity-5
        (str (when type (common/safe-capitalize-kw type))
             (when (keyword? item-subtype)
@@ -1191,7 +1250,7 @@
               rarity
               (common/kw-to-name rarity))
             (when attunement
-              (requires-attunement attunement)))]]]))
+              (requires-attunement attunement)))]]])))
 
 (defn item-details [{:keys [::mi/summary ::mi/description ::mi/attunment]} single-column?]
   (when (or summary description)
@@ -1223,19 +1282,22 @@
    (when include-name? [:span.f-s-24.f-w-b name])
    [:div.i.f-w-b.opacity-5
     {:class (str "f-s-" (or subheader-size 18))}
-    (str (when (pos? level)
-           (str (common/ordinal level) "-level"))
-         " "
-         (common/safe-capitalize school) (if ritual " (can be cast as ritual)" "")
-         (when (zero? level)
-           " cantrip"))]])
+     (str (when (pos? level)
+            (if (i18n/es?)
+              (str (i18n/t :ui :level) " " level)
+              (str (common/ordinal level) "-level")))
+          " "
+          (i18n/t-label :schools school (common/safe-capitalize school))
+          (if ritual (str " " (i18n/t-label :ui :can-be-cast-as-ritual "(can be cast as ritual)")) "")
+          (when (zero? level)
+            (str " " (i18n/t-label :ui :cantrip "cantrip"))))]])
 
 (defn spell-component [{:keys [name level school casting-time ritual range duration components description summary page source] :as spell} include-name? & [subheader-size]]
   [:div.m-l-10.l-h-19
    [spell-summary name level school ritual include-name? subheader-size]
-   (spell-field "Casting Time" (str casting-time (if ritual " (ritual)" "")))
-   (spell-field "Range" range)
-   (spell-field "Duration" duration)
+   (spell-field "Casting Time" (str (i18n/t-measure casting-time) (if ritual (str " " (i18n/t-label :ui :ritual "(ritual)")) "")))
+   (spell-field "Range" (i18n/t-measure range))
+   (spell-field "Duration" (i18n/t-measure duration))
    (let [{:keys [verbal somatic material material-component]} components]
      (spell-field "Components" (str (s/join ", " (remove
                                                   nil?
@@ -1267,10 +1329,11 @@
        (fn [{:keys [key name level school ritual casting-time range duration components description summary page source]}]
          ^{:key name}
          [:div.pointer
-          {:on-click (let [spell-page-path (routes/path-for routes/dnd-e5-spell-page-route :key key)
-                           spell-page-route (routes/match-route spell-page-path)]
-                       (make-event-handler :route spell-page-route))}
-          [spell-summary name level school ritual true 14]])
+          {:on-click (let [spell-page-path (routes/safe-path-for routes/dnd-e5-spell-page-route :key key)
+                           spell-page-route (when spell-page-path (routes/match-route spell-page-path))]
+                       (when spell-page-route
+                         (make-event-handler :route spell-page-route)))}
+          [spell-summary (i18n/t-label :spells key name) level school ritual true 14]])
        results))]]])
 
 (defn monster-summary [name size type subtypes alignment]
@@ -1289,9 +1352,10 @@
          ^{:key name}
          [:div.pointer.f-s-24.f-w-600.m-b-20
           {:on-click (fn [_]
-                       (let [monster-page-path (routes/path-for routes/dnd-e5-monster-page-route :key key)
-                             monster-page-route (routes/match-route monster-page-path)]
-                         (dispatch [:route monster-page-route])))}
+                       (let [monster-page-path (routes/safe-path-for routes/dnd-e5-monster-page-route :key key)
+                             monster-page-route (when monster-page-path (routes/match-route monster-page-path))]
+                         (when monster-page-route
+                           (dispatch [:route monster-page-route]))))}
           [monster-summary name size type subtypes alignment]])
        results))]]])
 
@@ -1507,7 +1571,8 @@
   ;; Plain atom (not r/atom) mirrors the :orcacle-open? subscription value
   ;; for the scroll handler, which runs as a DOM event listener outside
   ;; Reagent's reactive context. Synced from the render fn below.
-  (let [orcacle-open?* (atom false)
+  (let [title (ui title)
+        orcacle-open?* (atom false)
         on-scroll (fn [e]
                     (when-not @orcacle-open?*
                       (let [app-header (js/document.getElementById "app-header")
@@ -1684,7 +1749,14 @@
                            show-owner?
                            show-follow?]
   (let [username @(subscribe [:username])
-        display-name (when include-name? (character-display-name summary))]
+        display-name (when include-name? (character-display-name summary))
+        background (i18n/by-name background)
+        race-name (i18n/by-name race-name)
+        subrace-name (i18n/by-name subrace-name)
+        classes (mapv #(-> %
+                           (update ::char/class-name i18n/by-name)
+                           (update ::char/subclass-name i18n/by-name))
+                      classes)]
     [:div.flex.justify-cont-s-b.w-100-p.align-items-c
      [:div.flex.align-items-c.align-items-t
       (when image-url
@@ -2045,7 +2117,7 @@
       [:div.f-s-14.f-w-n
        [:div.flex.justify-cont-s-b
         [:div
-         [:span.f-w-b.f-s-16 "Total Spellcaster Levels: "]
+         [:span.f-w-b.f-s-16 (str (i18n/t-label :ui :total-spellcaster-levels "Total Spellcaster Levels") ": ")]
          [:span.f-s-16.f-w-n total-spellcaster-levels]]
         (details-button @expanded? #(swap! expanded? not))]
        (when @expanded?
@@ -2053,11 +2125,11 @@
           [:table.w-100-p.t-a-l.striped
            [:tbody
             [:tr.f-w-b
-             [:th.p-10 "Class"]
-             [:th.p-10 (if mobile? "Sub." "Subclass")]
-             [:th.p-10 (if mobile? "Lvl." "Level")]
-             [:th.p-10 (if mobile? "Mult." "Multiplier")]
-             [:th.p-10 (if mobile? "Tot." "Total")]]
+             [:th.p-10 (ui "Class")]
+             [:th.p-10 (if mobile? (ui "Sub.") (ui "Subclass"))]
+             [:th.p-10 (if mobile? (ui "Lvl.") (ui "Level"))]
+             [:th.p-10 (if mobile? (ui "Mult.") (ui "Multiplier"))]
+             [:th.p-10 (if mobile? (ui "Tot.") (ui "Total"))]]
             (doall
              (map
               (fn [[class-key factor]]
@@ -2071,7 +2143,7 @@
                    [:td.p-10 (int (/ class-level factor))]]))
               spell-slot-factors))
             [:tr
-             [:td.p-10 "Total"]
+             [:td.p-10 (ui "Total")]
              [:td]
              [:td]
              [:td]
@@ -2090,14 +2162,14 @@
         [:div.f-s-14.f-w-n
          [:div.flex.justify-cont-s-b
           [:div
-           [:span.f-w-b.f-s-16 (str "Slots" (when multiclass? " (Multiclass)"))]]
+           [:span.f-w-b.f-s-16 (str (ui "Slots") (when multiclass? (str " (" (i18n/t-label :ui :multiclass "Multiclass") ")")))]]
           (when (not pact-magic?)
             (details-button @expanded? #(swap! expanded? not)))]
          [:div.f-w-n.f-s-14
           [:table.w-100-p.t-a-l.striped
            [:tbody
             [:tr.f-w-b.f-s-12
-             [:th.p-5 (if mobile? "Lvl." "Caster Levels")]
+             [:th.p-5 (if mobile? (ui "Lvl.") (ui "Caster Levels"))]
              (doall
               (map
                (fn [i]
@@ -2106,7 +2178,7 @@
                                    (or @expanded?
                                        (> (count spell-slots) 8)))
                             (inc i)
-                            (common/ordinal (inc i)))])
+                            (i18n/ordinal-label (inc i)))])
                (range (if @expanded?
                         9
                         (apply max (keys spell-slots))))))
@@ -2155,7 +2227,7 @@
               (fn [[level slots]]
                 ^{:key level}
                 [:div.p-10.flex.justify-cont-s-b
-                 [:span.f-w-b (str (common/ordinal level) " level")]
+                 [:span.f-w-b (i18n/spell-level-label level)]
                  [:div
                   (doall
                    (for [i (range slots)]
@@ -2216,7 +2288,7 @@
       button
       [:div.tooltip
        button
-       [:span.tooltiptext "ctrl+click for advantage shift+click for disadvantage"]])))
+       [:span.tooltiptext (i18n/t-label :ui :roll-hint "ctrl+click for advantage shift+click for disadvantage")]])))
 
 (defn cast-spell-component []
   (let [selected-level (r/atom nil)]
@@ -2227,7 +2299,7 @@
                                 slot-levels-available)]
         [:div.flex.justify-cont-end.align-items-c
          [:div.w-80
-          [:span "Cast at level"]
+          [:span (i18n/t-label :ui :cast-at-level "Cast at level")]
           [dropdown
            {:items (map
                     (fn [i]
@@ -2241,7 +2313,7 @@
            {:class (when (empty? usable-slot-levels) "disabled")
             :on-click #(when (seq usable-slot-levels)
                          (dispatch [::char/use-spell-slot id (or @selected-level (first usable-slot-levels))]))}
-           "cast spell"]]]))))
+           (i18n/t-label :ui :cast-spell "cast spell")]]]))))
 
 (def expanded-spell-background-style
   {:background-color "rgba(0,0,0,0.1)"})
@@ -2272,14 +2344,14 @@
              (and (not selected?)
                   (or always-prepared?
                       (not (pos? remaining-preps))))))])
-       (:name spell)]
+       (i18n/t-label :spells (:key spell) (:name spell))]
       [:td.p-l-10.p-b-5.p-t-5 class]
-      [:td.p-l-10.p-b-5.p-t-5 (when ability (s/upper-case (common/safe-name ability)))]
+      [:td.p-l-10.p-b-5.p-t-5 (when ability (s/upper-case (i18n/t :ability-abbrev ability)))]
       [:td.p-l-10.p-b-5.p-t-5 (get cls-mods :spell-save-dc)]
       [:td.p-l-10.p-b-5.p-t-5 (common/bonus-str (get cls-mods :spell-attack-modifier))]
       [:td.p-l-10.p-b-5.p-t-5
        (roll-button
-        (str (:name spell) " attack: ")
+        (str (i18n/t-label :spells (:key spell) (:name spell)) " " (i18n/t :ui :attack) ": ")
         (str "1d20" (common/mod-str (get cls-mods :spell-attack-modifier)))
         :text (str "1d20" (common/mod-str (get cls-mods :spell-attack-modifier))))]
       [:td.p-l-10.p-b-5.p-t-5.pointer.orange
@@ -2291,7 +2363,10 @@
          [:div.p-10
           (when (pos? lvl)
             [cast-spell-component id lvl])
-          [spell-component spell false 14]]]])]))
+          [spell-component (assoc spell
+                                  :name (i18n/t-label :spells (:key spell) (:name spell))
+                                  :description (or (i18n/overlay-text :spells (:key spell)) (:description spell)))
+                            false 14]]]])]))
 
 (defn toggle-spell-expanded-fn [expanded-spells k]
   #(swap! expanded-spells update k not))
@@ -2307,27 +2382,25 @@
         [:div.m-t-10.m-b-30
          [:div.flex.justify-cont-s-b
           [:div
-           [:span.f-w-b.i (if (pos? lvl)
-                            (str (common/ordinal lvl) " Level")
-                            "Cantrip")]
-           (when hide-unprepared?
-             [:span.i.opacity-5.m-l-5 "(unprepared hidden)"])]
-          (when (pos? lvl)
-            [:span.f-w-b (str @(subscribe [::char/spell-slots-remaining id lvl]) " remaining")])]
+            [:span.f-w-b.i (i18n/spell-level-label lvl)]
+            (when hide-unprepared?
+              [:span.i.opacity-5.m-l-5 (i18n/t-label :ui :unprepared-hidden "(unprepared hidden)")])]
+           (when (pos? lvl)
+             [:span.f-w-b (str @(subscribe [::char/spell-slots-remaining id lvl]) " " (i18n/t :ui :remaining))])]
          [:table.w-100-p.t-a-l.striped
           [:tbody.spells
            [:tr.f-w-b.f-s-12
             [:th.p-l-10.p-b-5.p-t-5 (if (and (not (zero? lvl))
                                                (seq prepares-spells))
-                                        "Prepared? / Name"
-                                        "Name")]
-            [:th.p-l-10.p-b-5.p-t-5 (if mobile? "Src" "Source")]
-            [:th.p-l-10.p-b-5.p-t-5 (if mobile? "Aby" "Ability")]
-            [:th.p-l-10.p-b-5.p-t-5 "DC"]
+                                         (i18n/t-label :ui :prepared-name "Prepared? / Name")
+                                         (ui "Name"))]
+            [:th.p-l-10.p-b-5.p-t-5 (if mobile? (ui "Src") (ui "Source"))]
+            [:th.p-l-10.p-b-5.p-t-5 (if mobile? (ui "Aby") (ui "Ability"))]
+            [:th.p-l-10.p-b-5.p-t-5 (ui "DC")]
             [:th
              {:class (when (not mobile?) "p-b-10 p-t-10")}
-             "Mod."]
-            [:th.p-l-10.p-b-5.p-t-5 "Attack"]
+             (ui "Mod.")]
+            [:th.p-l-10.p-b-5.p-t-5 (ui "Attack")]
             [:th.p-l-10.p-b-5.p-t-5]]
            (doall
             (map-indexed
@@ -2370,12 +2443,12 @@
     (fn [id spells-known spell-slots spell-modifiers]
       [:div.f-s-14.f-w-n
        [:div.flex.justify-cont-s-b
-        [:span.f-w-b.f-s-16 "Spells By Level"]
+        [:span.f-w-b.f-s-16 (ui "Spells By Level")]
         [:button.form-button.p-5
          {:on-click (toggle-hide-unprepared! hide-unprepared?)}
          (if @hide-unprepared?
-           "Show All"
-           "Hide Unprepared")]]
+            (ui "Show All")
+            (ui "Hide Unprepared"))]]
        (let [prepare-spell-count-fn (memoize @(subscribe [::char/prepare-spell-count-fn id]))]
          (doall
           (map
@@ -2402,17 +2475,17 @@
 (defn finish-long-rest-button [id]
   [:button.form-button.p-5
    {:on-click (finish-long-rest-handler id)}
-   "finish long rest"])
+   (i18n/t-label :ui :finish-long-rest "finish long rest")])
 
 (defn finish-short-rest-button [id]
   [:button.form-button.p-5.m-l-5
    {:on-click (finish-short-rest-handler id)}
-   "finish short rest"])
+   (i18n/t-label :ui :finish-short-rest "finish short rest")])
 
 (defn finish-short-rest-button-warlock [id]
   [:button.form-button.p-5.m-l-5
    {:on-click (finish-short-rest-handler-warlock id)}
-   "finish short rest"])
+   (i18n/t-label :ui :finish-short-rest "finish short rest")])
 
 (defn spells-known-section [id spells-known spell-slots spell-modifiers spell-slot-factors total-spellcaster-levels levels]
   (let [mobile? @(subscribe [:mobile?])
@@ -2432,22 +2505,22 @@
         [:div.m-b-20
          [spell-slots-table id spell-slots spell-slot-factors total-spellcaster-levels levels mobile? pact-magic?]])
       [:div.m-b-20
-       [:span.f-w-b.f-s-16 "Spell Preparation"]
+       [:span.f-w-b.f-s-16 (ui "Spell Preparation")]
        (if (seq prepares-spells)
          [:table.w-100-p.t-a-l.striped.f-s-12
           [:tbody
            [:tr.f-w-b
             [:th.p-10 "Class"]
-            [:th.p-10 "Can Prepare"]]
+            [:th.p-10 (ui "Can Prepare")]]
            (doall
             (map
              (fn [[class-nm]]
                ^{:key class-nm}
                [:tr.f-w-n
                 [:td.p-10 class-nm]
-                [:td.p-10 (str (prepare-spell-count-fn class-nm) "/day")]])
+                [:td.p-10 (str (prepare-spell-count-fn class-nm) (i18n/t-label :ui :per-day "/day"))]])
              prepares-spells))]]
-         [:div.f-s-14.f-w-n.i.m-t-5 "You don't need to prepare spells"])]
+         [:div.f-s-14.f-w-n.i.m-t-5 (i18n/t-label :ui :dont-prepare-spells "You don't need to prepare spells")])]
       [:div.m-b-20
        [spells-tables id spells-known spell-slots spell-modifiers]]]
      nil
@@ -2503,7 +2576,7 @@
 
 (defn weapon-attack-comp [weapon off-hand? weapon-attack-modifier weapon-damage-modifier]
   [attack-comp
-   (str (weapon-name weapon) (when off-hand? " (off hand)"))
+   (str (weapon-name weapon) (when off-hand? (str " " (i18n/t-label :ui :off-hand "(off hand)"))))
    (weapon-attack-description weapon
                               (weapon-damage-modifier weapon off-hand?)
                               (weapon-attack-modifier weapon))])
@@ -2691,7 +2764,7 @@
   (basic-section "Initiative" "sprint" (common/mod-str @(subscribe [::char/initiative id])) true))
 
 (defn darkvision-section-2 [id]
-  (basic-section "Darkvision" "night-vision" (str @(subscribe [::char/darkvision id]) " ft.") false))
+  (basic-section "Darkvision" "night-vision" (str @(subscribe [::char/darkvision id]) (if (i18n/es?) (i18n/t :ui :ft) " ft.")) false))
 
 (defn critical-hits-section-2 [id]
   (let [crit-values-str @(subscribe [::char/crit-values-str id])]
@@ -2724,9 +2797,9 @@
              {:class (if (skill-profs skill-key) "f-w-b" "opacity-7")}
              [:td [:div.skill-name
                    (svg-icon icon 18)
-                   [:span.m-l-5 skill-name]]]
+                   [:span.m-l-5 (i18n/t-label :skills skill-key skill-name)]]]
              [:td.p-1 (roll-button
-                   (str skill-name " check: ")
+                   (str (i18n/t-label :skills skill-key skill-name) " " (i18n/t :ui :check) ": ")
                    (str "1d20" (common/mod-str (skill-bonuses skill-key)))
                    :text (common/bonus-str (skill-bonuses skill-key)))]])
           skills/skills))]]]]))
@@ -2736,7 +2809,7 @@
         ability-bonuses @(subscribe [::char/ability-bonuses id])
         theme @(subscribe [:theme])]
     [:div
-     [:div.f-s-18.f-w-b "Ability Scores"]
+     [:div.f-s-18.f-w-b (ui "Ability Scores")]
      [:div.flex.justify-cont-s-a.m-t-10.ability-scores
       (doall
        (map
@@ -2745,11 +2818,11 @@
           [:div
            (t/ability-icon k 24 theme)
            [:div.ability-score-name
-            [:span.f-s-20.uppercase (name k)]]
+            [:span.f-s-20.uppercase (i18n/t :ability-abbrev k)]]
            [:div.f-s-24.f-w-b.ability-score (abilities k)]
-           [:div.f-s-12.opacity-5.m-b-2.m-t-2 " mod"]
+           [:div.f-s-12.opacity-5.m-b-2.m-t-2 (str " " (s/lower-case (i18n/t :ui :mod)))]
            [:div.f-s-18.ability-score-modifier (roll-button
-                                                (str (clojure.string/upper-case (name k)) " check: ")
+                                                (str (if (i18n/es?) (i18n/t :ability-abbrev k) (clojure.string/upper-case (name k))) " " (i18n/t :ui :check) ": ")
                                                 (str "1d20 " (common/mod-str (ability-bonuses k)))
                                                 :text (common/bonus-str (ability-bonuses k)))]])
         char/ability-keys))]]))
@@ -2770,15 +2843,15 @@
              {:class (if (saving-throws k) "f-w-b" "opacity-7")}
              [:td [:div
                    (t/ability-icon k 18 theme)
-                   [:span.m-l-5.saving-throw-name (s/upper-case (name k))]]]
+                   [:span.m-l-5.saving-throw-name (i18n/t :ability-abbrev k)]]]
              [:td.p-1 (roll-button
-                   (str (s/upper-case (name k)) " check: ")
+                   (str (if (i18n/es?) (i18n/t :ability-abbrev k) (s/upper-case (name k))) " " (i18n/t :ui :check) ": ")
                    (str "1d20" (common/mod-str (save-bonuses k)))
                    :text (common/bonus-str (save-bonuses k)))]])
          char/ability-keys))]]]))
 
 (defn feet-str [num]
-  (str num " ft."))
+  (str num (if (i18n/es?) (i18n/t :ui :ft) " ft.")))
 
 (defn speed-section-2 [id]
   (let [speed @(subscribe [::char/base-land-speed id])
@@ -2798,7 +2871,7 @@
                         speed)))]
        (when (or unarmored-speed-bonus
                speed-with-armor)
-         [:span.display-section-qualifier-text "(unarmored)"])]]
+         [:span.display-section-qualifier-text (i18n/t-label :ui :unarmored "(unarmored)")])]]
       (if speed-with-armor
         [:div.f-s-18
          (doall
@@ -2810,22 +2883,22 @@
                [:div
                 [:div.speed
                  [:span (feet-str speed)]]
-                 [:span.display-section-qualifier-text (str "(" (:name armor) " armor)")]]))
+                 [:span.display-section-qualifier-text (str "(" (:name armor) " " (if (i18n/es?) "armadura" "armor") ")")]]))
            (dissoc all-armor :shield)))]
         (when unarmored-speed-bonus
           [:div.f-s-18
            [:span
             [:div.speed
             [:span (feet-str speed)]]
-            [:span.display-section-qualifier-text "(armored)"]]]))
+            [:span.display-section-qualifier-text (i18n/t-label :ui :armored "(armored)")]]]))
       (when (and swim-speed (pos? swim-speed))
         [:div.f-s-18
          [:div.speed
-         [:span (feet-str swim-speed)]] [:span.display-section-qualifier-text "(swim)"]])
+         [:span (feet-str swim-speed)]] [:span.display-section-qualifier-text (i18n/t-label :ui :swim "(swim)")]])
       (when (and flying-speed (pos? flying-speed))
         [:div.f-s-18
          [:div.speed
-         [:span (feet-str flying-speed)]] [:span.display-section-qualifier-text "(fly)"]])]]))
+         [:span (feet-str flying-speed)]] [:span.display-section-qualifier-text (i18n/t-label :ui :fly "(fly)")]])]]))
 
 (defn personality-section [title & descriptions]
   (when (and (seq descriptions)
@@ -2911,7 +2984,7 @@
       [:div.w-100-p.t-a-c
        [:div
         [:div.m-b-20
-         [:div.f-w-b.f-s-18 "Experience Points"]
+         [:div.f-w-b.f-s-18 (ui "Experience Points")]
          [:div.flex.justify-cont-s-a
           [:div.flex.flex-wrap.align-items-c
            [:div
@@ -2959,7 +3032,7 @@
                       :y "30"
                       :fill "white"
                       :font-size "8"}
-               (str "Level " total-levels)]
+               (str (if (i18n/es?) (i18n/t :ui :level) "Level") " " total-levels)]
               [:text.main-text-color {:x "9"
                       :y "36"
                       :fill "white"
@@ -2970,7 +3043,7 @@
                                         :y "30"
                                         :fill "white"
                                         :font-size "8"}
-                 (str "Level " (inc total-levels))])
+                 (str (if (i18n/es?) (i18n/t :ui :level) "Level") " " (inc total-levels))])
               (when (not max-levels?)
                 [:text.main-text-color {:x "165"
                                         :y "36"
@@ -2984,7 +3057,7 @@
               {:on-click #(dispatch [::char/level-up id])}
               [:div.flex.align-items-c
                [svg-icon "muscle-up" 24 "white"]
-               [:span.m-l-5 "Level Up"]]])]]]
+               [:span.m-l-5 (ui "Level Up")]]])]]]
         [ability-scores-section-2 id]
         [:div.flex.p-10.justify-cont-s-a
          [skills-section-2 id]
@@ -2995,7 +3068,7 @@
           [saving-throws-section-2 id]
           [darkvision-section-2 id]]]
         [description-section id]
-        [:span.f-s-18.f-w-b.m-b-5 "Notes"]
+        [:span.f-s-18.f-w-b.m-b-5 (ui "Notes")]
         [:div.p-l-20.p-r-20
          [:div.w-100-p
           [comps/input-field
@@ -3008,11 +3081,11 @@
 
 (defn weapon-details-field [nm value]
   [:div.p-2
-   [:span.f-w-b nm ":"]
+   [:span.f-w-b (ui nm) ":"]
    [:span.m-l-5 value]])
 
 (defn yes-no [v]
-  (if v "yes" "no"))
+  (if v (ui "yes") (ui "no")))
 
 (defn weapon-details [{:keys [::weapon/description
                               ::weapon/type
@@ -3042,7 +3115,7 @@
      (weapon-details-field "Magical Attack Bonus" magical-attack-bonus))
    (weapon-details-field "Melee/Ranged" (if melee? "melee" "ranged"))
    (when range
-     (weapon-details-field "Range" (str (::weapon/min range) "/" (::weapon/max range) " ft.")))
+     (weapon-details-field "Range" (str (::weapon/min range) "/" (::weapon/max range) (if (i18n/es?) (i18n/t :ui :ft) " ft."))))
    (if magical-finesse?
      (weapon-details-field "Finesse?" (yes-no magical-finesse?))
      (weapon-details-field "Finesse?" (yes-no finesse?)))
@@ -3090,7 +3163,7 @@
          (weapon-details-field "Min Strength" min-str))
        (weapon-details-field "Stealth Disadvantage?" (yes-no stealth-disadvantage?))
        (when weight
-         (weapon-details-field "Weight" (str weight " lbs.")))
+         (weapon-details-field "Weight" (str weight (if (i18n/es?) (str " " (i18n/t :ui :lbs)) " lbs."))))
        (when description
          [:div.m-t-10 (str "Armor: " description)])
        (when (:description shield)
@@ -3125,10 +3198,10 @@
            [:tbody.armor
             [:tr.f-w-b
              {:class (when mobile? "f-s-12")}
-             [:th.p-10 "Name"]
-             (when (not mobile?) [:th.p-10 "Proficient?"])
-             [:th.p-10 "Details"]
-             [:th.p-10 "AC"]
+             [:th.p-10 (ui "Name")]
+             (when (not mobile?) [:th.p-10 (ui "Proficient?")])
+             [:th.p-10 (ui "Details")]
+             [:th.p-10 (ui "AC")]
              [:th.p-10]]
             (doall
              (for [{:keys [name description type key] :as armor} (conj armor-details nil)
@@ -3185,11 +3258,11 @@
            [:tbody.weapons
             [:tr.f-w-b
              {:class (when mobile? "f-s-12")}
-             [:th.p-10 "Name"]
-             (when (not mobile?) [:th.p-10 "Proficient?"])
-             [:th.p-10 "Details"]
-             [:th.t-a-c (if mobile? "Atk" [:div.w-60 "Attack"])]
-             [:th.t-a-c (if mobile? "Dmg" [:div.w-60 "Damage"])]
+             [:th.p-10 (ui "Name")]
+             (when (not mobile?) [:th.p-10 (ui "Proficient?")])
+             [:th.p-10 (ui "Details")]
+             [:th.t-a-c (if mobile? (ui "Atk") [:div.w-60 (ui "Attack")])]
+             [:th.t-a-c (if mobile? (ui "Dmg") [:div.w-60 (ui "Damage")])]
              [:th.p-10]]
             (doall
              (map
@@ -3282,8 +3355,8 @@
            [:tbody.other-magic-items
             [:tr.f-w-b
              {:class (when mobile? "f-s-12")}
-             [:th.p-10 "Name"]
-             [:th.p-10 "Details"]
+             [:th.p-10 (ui "Name")]
+             [:th.p-10 (ui "Details")]
              [:th]]
             (doall
              (map-indexed
@@ -3312,9 +3385,9 @@
            [:tbody.equipment
             [:tr.f-w-b
              {:class (when mobile? "f-s-12")}
-             [:th.p-10 "Name"]
-             [:th.p-10 "Qty."]
-             [:th.p-10 "Details"]
+             [:th.p-10 (ui "Name")]
+             [:th.p-10 (ui "Qty.")]
+             [:th.p-10 (ui "Details")]
              [:th]]
             (doall
              (map
@@ -3354,8 +3427,8 @@
            [:tbody
             [:tr.f-w-b
              {:class (when mobile? "f-s-12")}
-             [:th.p-10 "Name"]
-             [:th.p-10 "Qty."]
+             [:th.p-10 (ui "Name")]
+             [:th.p-10 (ui "Qty.")]
              [:th]]
             (doall
              (map
@@ -3380,17 +3453,17 @@
         [:div
          [:div.flex.align-items-c
           (svg-icon "juggler" 32)
-          [:span.m-l-5.f-w-b.f-s-18 "Skills"]]
+          [:span.m-l-5.f-w-b.f-s-18 (ui "Skills")]]
          [:div
           [:table.w-100-p.t-a-l.striped
            [:tbody
             [:tr.f-w-b
              {:class (when mobile? "f-s-12")}
-             [:th.p-5 "Name"]
-             [:th.p-5 (if mobile? "Prof?" "Proficient?")]
+             [:th.p-5 (ui "Name")]
+             [:th.p-5 (if mobile? (ui "Prof?") (ui "Proficient?"))]
              (when skill-expertise
-               [:th.p-5 "Expertise?"])
-             [:th.p-5 (when (not mobile?) [:div.w-40 "Bonus"])]]
+               [:th.p-5 (ui "Expertise?")])
+             [:th.p-5 (when (not mobile?) [:div.w-40 (ui "Bonus")])]]
             (doall
              (map
               (fn [{:keys [key name]}]
@@ -3398,12 +3471,12 @@
                       expertise? (key skill-expertise)]
                   ^{:key key}
                   [:tr
-                   [:td.p-5.f-w-b name]
+                   [:td.p-5.f-w-b (i18n/t-label :skills key name)]
                    [:td.p-5 (boolean-icon proficient?)]
                    (when skill-expertise
                      [:td.p-5 (boolean-icon expertise?)])
                    [:td.p-5.f-s-18.f-w-b (roll-button
-                         (str name " check: ")
+                         (str (i18n/t-label :skills key name) " " (i18n/t :ui :check) ": ")
                          (str "1d20" (common/mod-str (key skill-bonuses)))
                          :text (common/bonus-str (key skill-bonuses)))]]))
               skills/skills))]]]]))))
@@ -3420,17 +3493,17 @@
           [:div
            [:div.flex.align-items-c
             (svg-icon "stone-crafting" 32)
-            [:span.m-l-5.f-w-b.f-s-18 "Tools"]]
+            [:span.m-l-5.f-w-b.f-s-18 (ui "Tools")]]
            [:div
             [:table.w-100-p.t-a-l.striped
              [:tbody
               [:tr.f-w-b
                {:class (when mobile? "f-s-12")}
-               [:th.p-10 "Name"]
-               [:th.p-10 (if mobile? "Prof?" "Proficient?")]
+               [:th.p-10 (ui "Name")]
+               [:th.p-10 (if mobile? (ui "Prof?") (ui "Proficient?"))]
                (when tool-expertise
-                 [:th.p-10 "Expertise?"])
-               [:th.p-10 (when (not mobile?) [:div.w-40 "Bonus"])]]
+                 [:th.p-10 (ui "Expertise?")])
+               [:th.p-10 (when (not mobile?) [:div.w-40 (ui "Bonus")])]]
               (doall
                (map
                 (fn [[kw]]
@@ -3439,12 +3512,12 @@
                         expertise? (kw tool-expertise)]
                     ^{:key kw}
                     [:tr
-                     [:td.p-10.f-w-b name]
+                     [:td.p-10.f-w-b (i18n/by-name name)]
                      [:td.p-10 (boolean-icon proficient?)]
                      (when tool-expertise
                        [:td.p-10 (boolean-icon expertise?)])
                      [:td.p-10.f-s-18.f-w-b (common/bonus-str (tool-bonus-fn kw))]
-                     [:td (roll-button (str name " check: ") (str "1d20" (common/mod-str (tool-bonus-fn kw))))]]))
+                     [:td (roll-button (str (i18n/by-name name) " " (i18n/t :ui :check) ": ") (str "1d20" (common/mod-str (tool-bonus-fn kw))))]]))
                 tool-profs))]]]])))))
 
 
@@ -3497,7 +3570,7 @@
       [:div.flex.flex-wrap
        (let [carried-armor @(subscribe [::char/carried-armor id])]
          [equipped-section-dropdown
-          "Worn Armor"
+          (ui "Worn Armor")
           {:items (cons
                    none-item
                    (map
@@ -3510,7 +3583,7 @@
            :on-change (wield-handler ::char/don-armor id)}])
        (let [carried-shields @(subscribe [::char/carried-shields id])]
          [equipped-section-dropdown
-          "Wielded Shield"
+          (ui "Wielded Shield")
           {:items (cons
                    none-item
                    (map
@@ -3529,7 +3602,7 @@
           dual-wield-weapon? @(subscribe [::char/dual-wield-weapon-fn id])]
       [:div.flex.flex-wrap
        [equipped-section-dropdown
-        "Main Hand Weapon"
+        (ui "Main Hand Weapon")
         {:items (cons
                  none-item
                  (map
@@ -3544,7 +3617,7 @@
                (and (equipped? main-hand-weapon-kw)
                     (dual-wield-weapon? main-hand-weapon)))
          [equipped-section-dropdown
-          "Off Hand Weapon"
+          (ui "Off Hand Weapon")
           {:items (cons
                    none-item
                    (sequence
@@ -3726,7 +3799,7 @@
     [:div (svg-icon icon 24)]
     (when (= device-type :desktop)
       [:div.uppercase.f-s-10
-       title])]])
+       (i18n/t-label :ui (keyword title) title)])]])
 
 
 (def details-tabs
@@ -3777,7 +3850,7 @@
 (defn character-selections [id]
   (let [character @(subscribe [::char/character id])]
     [:div.p-20
-     [:span.f-w-b.f-s-24 "Selections"]
+     [:span.f-w-b.f-s-24 (ui "Selections")]
      [:div
       (options-display (::entity/options character))]]))
 
@@ -4324,7 +4397,7 @@
             "Delete this character"]
            [:button.form-button.m-b-5
             {:on-click #(dispatch [:route routes/dnd-e5-char-list-page-route])}
-            "My characters"]]
+            (i18n/t-label :ui :characters "My characters")]]
           ;; Auto-send: only when a support address is configured AND the user is
           ;; signed in (so we have an account email to cc). Otherwise the copyable
           ;; report below is the fallback.
@@ -4414,20 +4487,18 @@
         (prn "FRAME?" frame?)
         [content-page
          (when (not frame?)
-           "Character Page")
+           (i18n/t-label :ui :character-page "Character Page"))
          (into
           (vec (integrations/share-links id @(subscribe [::char/character-name id])))
           (remove nil?
            [#_[:div.m-l-5.hover-shadow.pointer
                {:on-click #(swap! expanded? not)}
                [:img.h-32 {:src "/image/world-anvil.jpeg"}]]
-            (when (and username
-                     owner
-                     (= owner username))
-              {:title "Edit"
+            (when (can-edit-character? character username)
+              {:title (ui "Edit")
                :icon "pencil"
                :on-click (make-event-handler :edit-character character)})
-            {:title "Export"
+            {:title (ui "Export")
              :icon "download"
              :on-click (make-print-handler id built-character)}
             (when (and username owner (not= owner username))
@@ -4445,7 +4516,7 @@
          :frame? frame?])))))
 
 (defn monster-page [{:keys [key] :as arg}]
-  (let [monster @(subscribe [::monsters/monster (keyword key)])]
+  (let [monster (i18n/translate-entity :monsters @(subscribe [::monsters/monster (keyword key)]))]
     [content-page
      "Monster Page"
      []
@@ -4454,14 +4525,20 @@
 
 (defn spell-page [{:keys [key] :as arg}]
   (let [spell-map @(subscribe [::spells/spells-map])
-        spell (spell-map (common/name-to-kw key))]
+        sk (common/name-to-kw key)
+        spell0 (spell-map sk)
+        spell (assoc (i18n/translate-entity :spells spell0)
+                     :description (or (i18n/overlay-text :spells sk) (:description spell0)))]
     [content-page
      "Spell Page"
      (remove
       nil?
       [])
      [:div.p-10.main-text-color
-      [spell-component spell true]]]))
+      [spell-component (assoc spell
+                             :name (i18n/t-label :spells (:key spell) (:name spell))
+                             :description (or (i18n/overlay-text :spells (:key spell)) (:description spell)))
+                       true]]]))
 
 (defn item-page [{:keys [key] :as arg}]
   (let [item-key (if (re-matches #"\d+" key)
@@ -4479,7 +4556,7 @@
           :icon "trash"
           :on-click (delete-item-handler item-key)})
        (when owner?
-         {:title "Edit"
+         {:title (ui "Edit")
           :icon "pencil"
           :on-click (make-event-handler ::mi/edit-custom-item item)})])
      [:div.p-10.main-text-color
@@ -6249,7 +6326,7 @@
                               delete-selection-event]
   [:div
    [title-with-help
-    [:span.f-w-b.f-s-24 "Selections"]
+    [:span.f-w-b.f-s-24 (ui "Selections")]
     selection-help]
    [:div
     (doall
@@ -6370,10 +6447,10 @@
         [:div.f-s-24.f-w-b.m-b-10 "Spellcasting"]
         [:div.flex.flex-wrap.m-b-20
          [labeled-dropdown
-          "Does this class have spell slots?"
-          {:items [{:title "No"
+          (i18n/t-label :ui :has-spell-slots "Does this class have spell slots?")
+          {:items [{:title (ui "No")
                     :value false}
-                   {:title "Yes"
+                   {:title (ui "Yes")
                     :value true}]
            :value spellcaster?
            :on-change #(dispatch [::classes/set-class-prop
@@ -6431,14 +6508,14 @@
                  (not (get-in class [:spellcasting :spell-list-kw])))
           (let [cantrips? (get-in class [:spellcasting :cantrips?])]
             [:div
-             [:div.f-s-18.f-w-b "Cantrips"]
+             [:div.f-s-18.f-w-b (ui "Cantrips")]
              [:div.flex.flex-wrap.m-b-20
               [:div
                [labeled-dropdown
-                "Does this class gain cantrips?"
-                {:items [{:title "No"
+                (i18n/t-label :ui :gain-cantrips "Does this class gain cantrips?")
+                {:items [{:title (ui "No")
                           :value false}
-                         {:title "Yes"
+                         {:title (ui "Yes")
                           :value true}]
                  :value cantrips?
                  :on-change #(dispatch [::classes/set-class-path-prop
@@ -6447,7 +6524,7 @@
               (when cantrips?
                 [:div.m-l-5
                  [labeled-dropdown
-                  "How many cantrips does this class know at first level?"
+                  (i18n/t-label :ui :how-many-cantrips "How many cantrips does this class know at first level?")
                   {:items (map
                            (fn [v]
                              {:title v
@@ -6459,7 +6536,7 @@
                                           (js/parseInt %)])}]])]
              (when cantrips?
                [:div.m-b-20
-                [:div.f-s-18.f-w-b.m-b-5 "At what other levels does this class gain cantrips?"]
+                [:div.f-s-18.f-w-b.m-b-5 (i18n/t-label :ui :cantrip-levels "At what other levels does this class gain cantrips?")]
                 (let [cantrips-known (get-in class [:spellcasting :cantrips-known])]
                   [:div
                    (map
@@ -6468,16 +6545,14 @@
                       [cantrip-num-selector level cantrips-known])
                     (sort-by first (dissoc cantrips-known 1)))
                    [cantrip-num-selector nil cantrips-known]])])
-             [:div.f-s-18.f-w-b "Select spells from which this class can choose"]
+             [:div.f-s-18.f-w-b (i18n/t-label :ui :select-spell-lists "Select spells from which this class can choose")]
              [:div
               (doall
                (map
                 (fn [level]
                   ^{:key level}
                   [:div.m-t-10
-                   [:div.f-s-16.f-w-b.m-b-10 (if (zero? level)
-                                               "Cantrips"
-                                               (str "Level " level))]
+                   [:div.f-s-16.f-w-b.m-b-10 (i18n/spell-level-label level)]
                    [:div.flex.flex-wrap
                     (doall
                      (map
@@ -6553,7 +6628,7 @@
        (fn [level]
          ^{:key level}
          [:tr
-          [:th.p-5 (common/ordinal level)]
+          [:th.p-5 (i18n/ordinal-label level)]
           (let [spells-for-level @(subscribe [::spells/spells-for-level level])]
             [:th.p-5
              [:div.flex.flex-wrap
@@ -7958,12 +8033,12 @@
      [:div.flex.w-100-p.flex-wrap
       [:div.flex-grow-1.m-b-20
        [labeled-dropdown
-        "Level"
+        (ui "Level")
         {:items (map
-                 (fn [level] {:title (if (zero? level)
-                                       "Cantrip"
-                                       (str (common/ordinal level) "-level"))
-                              :value level})
+                  (fn [level] {:title (if (zero? level)
+                                        (i18n/t-label :ui :cantrip "Cantrip")
+                                        (if (i18n/es?) (str (i18n/t :ui :level) " " level) (str (common/ordinal level) "-level")))
+                               :value level})
                  (range 10))
          :value level
          :on-change #(dispatch [::spells/set-spell-level %])}]]
@@ -8153,29 +8228,32 @@
          (when @expanded?
            [:div.bg-lighter.p-10
             [:div.flex.justify-cont-end
-             [:button.form-button.m-l-5
-              {:on-click (make-event-handler add-event source-name)}
-              (str "add " type-name)]]
+             (when @(subscribe [:is-dm?])
+               [:button.form-button.m-l-5
+                {:on-click (make-event-handler add-event source-name)}
+                (str "add " type-name)])]
             [:div
              (doall
               (map-indexed
                (fn [i [key {:keys [name disabled?] :as item}]]
                  ^{:key key}
                  [:div.p-t-10.p-b-10.f-w-b.flex.justify-cont-s-b.align-items-c
-                  [:div.m-r-10.flex.align-items-c.flex-column
-                   {:on-click (make-stop-prop-event-handler ::e5/toggle-plugin-item source-name type-key key)}
-                   [:div.f-s-10 "enabled?"]
-                   [comps/checkbox
-                    (not (get-in plugin [type-key key :disabled?]))
-                    false]]
+                  (when @(subscribe [:is-dm?])
+                    [:div.m-r-10.flex.align-items-c.flex-column
+                     {:on-click (make-stop-prop-event-handler ::e5/toggle-plugin-item source-name type-key key)}
+                     [:div.f-s-10 "enabled?"]
+                     [comps/checkbox
+                      (not (get-in plugin [type-key key :disabled?]))
+                      false]])
                   [:span.flex-grow-1 name]
-                  [:div
-                   [:button.form-button.m-l-5
-                    {:on-click (make-event-handler edit-event item)}
-                    "edit"]
-                   [:button.form-button.m-l-5
-                    {:on-click (make-stop-prop-event-handler delete-event item)}
-                    "delete"]]])
+                  (when @(subscribe [:is-dm?])
+                    [:div
+                     [:button.form-button.m-l-5
+                      {:on-click (make-event-handler edit-event item)}
+                      "edit"]
+                     [:button.form-button.m-l-5
+                      {:on-click (make-stop-prop-event-handler delete-event item)}
+                      "delete"]])])
                items))]])]))))
 
 (defn my-selections [name plugin]
@@ -8333,12 +8411,13 @@
       [:div.item-list-item
        [:div.p-20.pointer.flex.justify-cont-s-b.align-items-c.main-text-color
         {:on-click #(swap! expanded? not)}
-        [:div.m-r-10.flex.align-items-c.flex-column
-         {:on-click (make-stop-prop-event-handler ::e5/toggle-plugin name)}
-         [:div.f-s-10 "enabled?"]
-         [comps/checkbox
-          (not (get plugin :disabled?))
-          false]]
+        (when @(subscribe [:is-dm?])
+          [:div.m-r-10.flex.align-items-c.flex-column
+           {:on-click (make-stop-prop-event-handler ::e5/toggle-plugin name)}
+           [:div.f-s-10 "enabled?"]
+           [comps/checkbox
+            (not (get plugin :disabled?))
+            false]])
         [:span.f-s-24.flex-grow-1 name]
         [:div.orange
          [:i.fa.m-r-5
@@ -8350,9 +8429,10 @@
            [:button.form-button.m-l-5
             {:on-click (make-event-handler ::e5/export-plugin-pretty-print name plugin)}
             "export"]
-           [:button.form-button.m-l-5
-            {:on-click (make-event-handler ::e5/delete-plugin name)}
-            "delete"]]
+           (when @(subscribe [:is-dm?])
+             [:button.form-button.m-l-5
+              {:on-click (make-event-handler ::e5/delete-plugin name)}
+              (ui "delete")])]
           [:div.item-list
            [my-spells name plugin]
            [my-monsters name plugin]
@@ -8371,9 +8451,10 @@
 (defn my-content []
   [:div.main-text-color
    [:div.flex.justify-cont-end
-    [:button.form-button.m-r-10.m-b-10
-     {:on-click (make-event-handler ::char/show-delete-plugin-confirmation)}
-     "Delete All"]
+    (when @(subscribe [:is-dm?])
+      [:button.form-button.m-r-10.m-b-10
+       {:on-click (make-event-handler ::char/show-delete-plugin-confirmation)}
+       "Delete All"])
     [:button.form-button.m-r-10.m-b-10
      {:on-click (make-event-handler ::e5/export-all-plugins)}
      "Export All"]]
@@ -8488,22 +8569,37 @@
           [quarantine-source-repair src-name plugin]))])))
 
 (defn my-content-page []
-  [content-page
-   "My Content"
-   []
-   [:div
-    [quarantine-panel]
-    [:div.p-20.bg-lighter.main-text-color.m-b-10.m-l-10.m-r-10.b-rad-5
-     [:div.f-w-b.f-s-24.m-b-5 "Import Option Source"]
-     [:input {:type "file"
-              :accept ".orcbrew"
-              :on-change import-file}]]
-    [my-content]]])
+  @(subscribe [:plugins])
+  (let [is-dm? @(subscribe [:is-dm?])]
+    [content-page
+     "My Content"
+     []
+     [:div
+      (when-not is-dm?
+        [:div.p-20.main-text-color.m-b-10.m-l-10.m-r-10.b-rad-5
+         {:style {:border "2px solid #f0a100"}}
+         [:div.f-w-b.f-s-16 "Contenido del servidor en modo solo lectura"]
+         [:div.f-s-12.m-t-5
+          "Solo los DMs pueden importar, crear, editar o eliminar contenido homebrew. "
+          "Este contenido se carga automáticamente desde el servidor para todos los usuarios."]])
+      (when is-dm?
+        [:div
+         [quarantine-panel]
+         [:div.p-20.bg-lighter.main-text-color.m-b-10.m-l-10.m-r-10.b-rad-5
+          [:div.f-w-b.f-s-24.m-b-5 "Import Option Source"]
+          [:input {:type "file"
+                   :accept ".orcbrew"
+                   :on-change import-file}]]])
+      [my-content]]]))
 
 (defn my-account-page []
     (r/with-let [editing? (r/atom false)
                  new-email (r/atom "")
-                 confirm-email (r/atom "")]
+                 confirm-email (r/atom "")
+                 editing-pw? (r/atom false)
+                 pw-current (r/atom "")
+                 pw-new (r/atom "")
+                 pw-confirm (r/atom "")]
       (let [current-email @(subscribe [:email])
             pending-email @(subscribe [:pending-email])
             sent? @(subscribe [:email-change-sent?])
@@ -8517,8 +8613,8 @@
                              (not bad-format?)
                              (= @new-email @confirm-email))]
         [content-page
-         "My Account"
-         [{:title "Delete Account"
+         (ui "My Account")
+         [{:title (ui "Delete Account")
            :icon "trash"
            :on-click #(dispatch
                       [:show-confirmation
@@ -8594,6 +8690,70 @@
                   "Resend"]
                  (when error
                    [:span.m-l-5.red.f-s-14 error])])])]
+          ;; ─── Change Password ──────────────────────────────────────
+          [:div.p-5
+           (let [pw-sent? @(subscribe [:password-change-sent?])
+                 pw-error @(subscribe [:password-change-error])
+                 too-short? (and (seq @pw-new) (< (count @pw-new) 6))
+                 dont-match? (and (seq @pw-confirm) (not= @pw-new @pw-confirm))
+                 can-pw-submit? (and (seq @pw-current)
+                                     (seq @pw-new)
+                                     (>= (count @pw-new) 6)
+                                     (= @pw-new @pw-confirm))]
+             [:div
+              [:span.f-w-b (ui "Change Password")]
+              (when pw-sent?
+                [:div.m-t-5.green (i18n/t :ui :password-changed-successfully)])
+              (if @editing-pw?
+                [:div.m-t-5
+                 [:input.input
+                  {:type "password"
+                   :value @pw-current
+                   :placeholder (ui "Current Password")
+                   :on-change #(reset! pw-current (event-value %))}]
+                 (when (= :wrong-current-password pw-error)
+                   [:div.m-t-5.red (i18n/t :ui :wrong-current-password)])
+                 [:input.input.m-t-5
+                  {:type "password"
+                   :value @pw-new
+                   :placeholder (ui "New Password")
+                   :on-change #(reset! pw-new (event-value %))}]
+                 (when too-short?
+                   [:div.m-t-5.red (i18n/t :ui :new-password-too-short)])
+                 [:input.input.m-t-5
+                  {:type "password"
+                   :value @pw-confirm
+                   :placeholder (ui "Confirm New Password")
+                   :on-change #(reset! pw-confirm (event-value %))}]
+                 (when dont-match?
+                   [:div.m-t-5.red (i18n/t :ui :passwords-dont-match)])
+                 [:div.m-t-5
+                  [:button.form-button
+                   {:disabled (not can-pw-submit?)
+                    :on-click #(when can-pw-submit?
+                                 (dispatch [:change-password {:current-password @pw-current
+                                                              :new-password @pw-new}])
+                                 (reset! pw-current "")
+                                 (reset! pw-new "")
+                                 (reset! pw-confirm ""))}
+                   (ui "Save")]
+                  [:button.link-button.m-l-10
+                   {:on-click #(do (reset! editing-pw? false)
+                                   (reset! pw-current "")
+                                   (reset! pw-new "")
+                                   (reset! pw-confirm "")
+                                   (dispatch [:change-password-clear]))}
+                   (ui "Cancel")]]
+                 (when (and pw-error (not= :wrong-current-password pw-error))
+                   [:div.m-t-5.red (i18n/t :ui :password-change-failed)])]
+                [:div.m-t-5
+                 [:button.link-button
+                  {:on-click #(do (reset! editing-pw? true)
+                                  (reset! pw-current "")
+                                  (reset! pw-new "")
+                                  (reset! pw-confirm "")
+                                  (dispatch [:change-password-clear]))}
+                  (ui "Change Password")]])])]
           ;; ─── Email Updates Toggle ─────────────────────────────────
           [:div.p-5
            [:span.f-w-b "Email Updates: "]
@@ -8700,7 +8860,7 @@
           :icon "trash"
           :on-click (delete-item-handler item-key)})
        (if owner?
-         {:title "Edit"
+         {:title (ui "Edit")
           :icon "pencil"
           :on-click (make-event-handler [::mi/edit-custom-item item])})])
      [:div.p-10.main-text-color
@@ -8736,7 +8896,7 @@
 
 (defn item-builder-buttons [item-key item]
   (let [owner? (get-owner? item-key)
-        base-buttons [{:title "New Item"
+        base-buttons [{:title (ui "New Item")
                        :icon "plus"
                        :on-click #(dispatch [::mi/reset-item])}
                       {:title "Save to Browser Storage"
@@ -8802,6 +8962,24 @@
 (defn feat-builder-page []
   (builder-page "Feat" ::feats/reset-feat ::feats/save-feat feat-builder))
 
+(defn can-edit-character?
+  "RBAC de edicion (frontend): el usuario puede abrir/editar/guardar la ficha
+  si es el owner, si la ficha esta asignada a el (:orcpub.character/player) o
+  si es su DM (:orcpub.character/dm). Lee los campos tanto en el formato
+  interno (:orcpub.entity/values) como en el strict (:orcpub.entity.strict/values).
+  El backend vuelve a exigir exactamente lo mismo al guardar (403)."
+  [character username]
+  (let [owner (or (::entity/owner character) (::se/owner character))
+        values (or (::entity/values character) (::se/values character))
+        player (or (:orcpub.character/player character)
+                   (:orcpub.character/player values))
+        dm (or (:orcpub.character/dm character)
+               (:orcpub.character/dm values))]
+    (boolean (and username
+                  (or (= username owner)
+                      (= username player)
+                      (= username dm))))))
+
 (defn expanded-character-list-item [id owner username char-page-route]
   (let [built-char @(subscribe [::char/built-character id])
         character @(subscribe [::char/character id])
@@ -8818,11 +8996,11 @@
      {:style character-display-style}
      [:div.flex.justify-cont-end.uppercase.align-items-c
       [integrations/share-link-www id]
-      (when (= username owner)
+      (when (can-edit-character? character username)
         [:button.form-button
          {:on-click (make-event-handler :edit-character character)}
-         "edit"])
-      (when (= username owner)
+         (ui "edit")])
+      (when (can-edit-character? character username)
         [:button.form-button.m-l-5
          {:on-click (make-event-handler ::char/save-character id)}
          "save"])
@@ -8860,7 +9038,7 @@
       (when (= username owner)
         [:button.form-button.m-l-5
          {:on-click (make-event-handler ::char/show-delete-confirmation id)}
-         "delete"])]
+         (ui "delete")])]
      (when @(subscribe [::char/delete-confirmation-shown? id])
        [:div.p-20.flex.justify-cont-end
         [:div
@@ -8881,8 +9059,12 @@
                            username
                            summary]
   (let [expanded? (get expanded-characters id)
-        char-page-path (routes/path-for routes/dnd-e5-char-page-route :id id)
-        char-page-route (routes/match-route char-page-path)]
+        ;; Blindaje anti "Cannot form URI without a value given for :id":
+        ;; nunca llamar a path-for con :id nil — safe-path-for devuelve nil.
+        char-id (or id (:db/id summary) (:id summary))
+        char-page-path (routes/safe-path-for routes/dnd-e5-char-page-route :id char-id)
+        char-page-route (when char-page-path (routes/match-route char-page-path))]
+    (when char-page-route
     [:div.main-text-color.item-list-item
      [:div
       [:div.flex.justify-cont-s-b.align-items-c.pointer
@@ -8903,7 +9085,7 @@
         [:i.fa.m-l-5
          {:class (if expanded? "fa-caret-up" "fa-caret-down")}]]]
       (when expanded?
-        [expanded-character-list-item id owner username char-page-route])]]))
+        [expanded-character-list-item id owner username char-page-route])]])))
 
 (defn folder-item [f expanded-characters selected-ids username filtered-char-ids]
   (let [edit-name      (r/atom (::folder/name f))
@@ -9045,7 +9227,7 @@
            {:style {:z-index (if @classes-open? 200 1)}}
            [:button.form-button
             {:on-click (fn [e] (.stopPropagation e) (swap! classes-open? not))}
-            (str "Classes" (when (seq class-filters) (str " (" (count class-filters) ")")))
+            (str (ui "Classes") (when (seq class-filters) (str " (" (count class-filters) ")")))
             [:i.fa.m-l-5 {:class (if @classes-open? "fa-caret-up" "fa-caret-down")}]]
            (when @classes-open?
              [:div.filter-dropdown.main-text-color
@@ -9058,14 +9240,14 @@
                          [comps/labeled-checkbox cls (contains? class-filters cls) false
                           (fn [] (dispatch [::char/toggle-char-class-filter cls]))]])
                       avail-classes))
-                [:span.opacity-5.f-s-12.p-5 "No classes yet"])])]
+                [:span.opacity-5.f-s-12.p-5 (i18n/t-label :ui :no-classes "No classes yet")])])]
 
           ;; Levels multi-select dropdown
           [:div.posn-rel.m-r-5.m-b-5
            {:style {:z-index (if @levels-open? 200 1)}}
            [:button.form-button
             {:on-click (fn [e] (.stopPropagation e) (swap! levels-open? not))}
-            (str "Levels" (when (seq level-filters) (str " (" (count level-filters) ")")))
+            (str (ui "Levels") (when (seq level-filters) (str " (" (count level-filters) ")")))
             [:i.fa.m-l-5 {:class (if @levels-open? "fa-caret-up" "fa-caret-down")}]]
            (when @levels-open?
              [:div.filter-dropdown.main-text-color
@@ -9075,10 +9257,10 @@
                  (map (fn [lvl]
                         ^{:key lvl}
                         [:div.filter-dropdown-item
-                         [comps/labeled-checkbox (str "Level " lvl) (contains? level-filters lvl) false
+                         [comps/labeled-checkbox (i18n/spell-level-label lvl) (contains? level-filters lvl) false
                           (fn [] (dispatch [::char/toggle-char-level-filter lvl]))]])
                       avail-levels))
-                [:span.opacity-5.f-s-12.p-5 "No levels yet"])])]
+                [:span.opacity-5.f-s-12.p-5 (i18n/t-label :ui :no-levels "No levels yet")])])]
 
           ;; Portrait toggle (nil=all, true=with portrait, false=without portrait)
           [:button.form-button.m-r-5.m-b-5
@@ -9101,7 +9283,7 @@
             [:button.form-button.m-b-5
              {:on-click #(dispatch [::char/clear-char-filters])}
              [:i.fa.fa-times.m-r-5]
-             "Clear"])]]))))
+             (ui "Clear")])]]))))
 
 (defn character-list []
   (let [characters @(subscribe [::char/filtered-characters])
@@ -9119,10 +9301,10 @@
      [#_(if (>= (count characters) 5) {:title "Free accounts are limited to 5 characters"
                                        :icon "plus"
                                        :class-name "cursor-disabled"}
-            {:title "New"
+            {:title (ui "New")
              :icon "plus"
              :on-click #(dispatch [:new-character])})
-      {:title "New"
+      {:title (ui "New")
        :icon "plus"
        :on-click #(dispatch [:new-character])}
       {:title "Make Party"
@@ -9159,14 +9341,16 @@
               (doall
                (map
                 (fn [{:keys [:db/id ::se/owner] :as summary}]
-                  ^{:key (:db/id summary)}
-                  [character-list-item
-                   expanded-characters
-                   selected-ids
-                   (:db/id summary)
-                   owner
-                   username
-                   summary])
+                  (let [cid (or (:db/id summary) (:id summary))]
+                    (when cid
+                      ^{:key cid}
+                      [character-list-item
+                       expanded-characters
+                       selected-ids
+                       cid
+                       owner
+                       username
+                       summary])))
                 (sort-by ::char/character-name unfiled-user-chars)))]])
           (doall
            (map
@@ -9179,14 +9363,16 @@
                 (doall
                  (map
                   (fn [{:keys [:db/id ::se/owner] :as summary}]
-                    ^{:key (:db/id summary)}
-                    [character-list-item
-                     expanded-characters
-                     selected-ids
-                     (:db/id summary)
-                     owner
-                     username
-                     summary])
+                    (let [cid (or (:db/id summary) (:id summary))]
+                      (when cid
+                        ^{:key cid}
+                        [character-list-item
+                         expanded-characters
+                         selected-ids
+                         cid
+                         owner
+                         username
+                         summary])))
                   (sort-by ::char/character-name owner-characters)))]])
             (sort-by key other-characters)))])]]]))
 
@@ -9208,7 +9394,7 @@
             username @(subscribe [:username])]
         [content-page
          "Parties"
-         [{:title "Create Party"
+         [{:title (ui "Create Party")
            :icon "users"
            :on-click (make-event-handler ::party/make-empty-party)}]
          [:div.p-5
@@ -9263,11 +9449,12 @@
                    (doall
                     (map
                      (fn [{:keys [::se/owner] :as summary}]
-                       (let [character-id (:db/id summary)
-                             character @(subscribe [::char/character character-id])
+                       (let [character-id (or (:db/id summary) (:id summary))
+                             character (when character-id @(subscribe [::char/character character-id]))
                              expanded? (get-in @expanded-characters [id character-id])
-                             char-page-path (routes/path-for routes/dnd-e5-char-page-route :id character-id)
-                             char-page-route (routes/match-route char-page-path)]
+                             char-page-path (routes/safe-path-for routes/dnd-e5-char-page-route :id character-id)
+                             char-page-route (when char-page-path (routes/match-route char-page-path))]
+                         (when char-page-route
                          ^{:key character-id}
                          [:div.main-text-color.item-list-item
                           [:div.pointer
@@ -9290,14 +9477,14 @@
                                (when (= username owner)
                                  [:button.form-button
                                   {:on-click #(dispatch [:edit-character character])}
-                                  "edit"])
+                                  (ui "edit")])
                                [:button.form-button.m-l-5
                                 {:on-click #(dispatch [:route char-page-route])}
                                 "view"]
                                [:button.form-button.m-l-5
                                 {:on-click #(dispatch [::party/remove-character id character-id])}
                                 "remove from party"]]
-                              [character-display character-id false (if (= :mobile device-type) 1 2)]])]]))
+                              [character-display character-id false (if (= :mobile device-type) 1 2)]])]])))
                      (sort-by :orcpub.dnd.e5.character/character-name characters)))]]))
              parties))]]]))))
 
@@ -9313,7 +9500,7 @@
           [:div.f-s-24.f-w-600.p-b-20.p-t-20.flex
            (when homebrew?
              [:div.m-r-10 (svg-icon "beer-stein" 24 @(subscribe [:theme]))])
-           [monster-summary name size type subtypes alignment]]]
+           [monster-summary (i18n/t-label :monsters key name) size type subtypes alignment]]]
          [:div.orange.pointer.m-r-10
           (when (not= @device-type? :mobile)
             [:span.underline (if expanded?
@@ -9326,17 +9513,18 @@
            {:style character-display-style}
            [:div.flex.justify-cont-end.uppercase.align-items-c
             [:button.form-button.m-l-5
-             {:on-click #(dispatch [:route (routes/match-route (routes/path-for routes/dnd-e5-monster-page-route :key key))])}
+             {:on-click #(when-let [p (routes/safe-path-for routes/dnd-e5-monster-page-route :key key)]
+                           (dispatch [:route (routes/match-route p)]))}
              "view"]
             (when homebrew?
               [:button.form-button.m-l-5
                {:on-click (make-event-handler ::monsters/edit-monster monster)}
-               "edit"])
+               (ui "edit")])
             (when homebrew?
               [:button.form-button.m-l-5
                {:on-click (make-event-handler ::monsters/delete-monster monster)}
-               "delete"])]
-           [monster-component monster]])]])))
+               (ui "delete")])]
+           [monster-component (i18n/translate-entity :monsters monster)]])]])))
 
 (defn monster-list-items []
   (let [filtered-monsters @(subscribe [::monsters/filtered-monsters])]
@@ -9454,8 +9642,8 @@
 (defn spell-list-item [{:keys [name level school ritual key] :as spell}]
   (let [expanded? @(subscribe [:spell-expanded? name])
         device-type @(subscribe [:device-type])
-        spell-page-path (routes/path-for routes/dnd-e5-spell-page-route :key key)
-        spell-page-route (routes/match-route spell-page-path)
+        spell-page-path (routes/safe-path-for routes/dnd-e5-spell-page-route :key key)
+        spell-page-route (when spell-page-path (routes/match-route spell-page-path))
         homebrew? (:option-pack spell)]
     [:div.main-text-color.item-list-item
      [:div.pointer
@@ -9465,7 +9653,7 @@
         [:div.f-s-24.f-w-600.p-t-20.flex
          (when homebrew?
            [:div.m-r-10 (svg-icon "beer-stein" 24 @(subscribe [:theme]))])
-         [spell-summary name level school ritual true 12]]]
+         [spell-summary (i18n/t-label :spells key name) level school ritual true 12]]]
        [:div.orange.pointer.m-r-10
         (when (not= device-type :mobile) [:span.underline (if expanded?
                                                           "collapse"
@@ -9476,19 +9664,23 @@
         [:div.p-10
          {:style character-display-style}
          [:div.flex.justify-cont-end.uppercase.align-items-c
-          [:button.form-button.m-l-5
-           {:on-click (make-event-handler :route spell-page-route)}
-           "view"]
+          (when spell-page-route
+            [:button.form-button.m-l-5
+             {:on-click (make-event-handler :route spell-page-route)}
+             (ui "view")])
           (when homebrew?
             [:button.form-button.m-l-5
              {:on-click (make-event-handler ::spells/edit-spell spell)}
-             "edit"])
+             (ui "edit")])
           (when homebrew?
             [:button.form-button.m-l-5
              {:on-click (make-event-handler ::spells/delete-spell spell)}
-             "delete"])
+             (ui "delete")])
           ]
-         [spell-component spell true]])]]))
+         [spell-component (assoc spell
+                                 :name (i18n/t-label :spells (:key spell) (:name spell))
+                                 :description (or (i18n/overlay-text :spells (:key spell)) (:description spell)))
+                           true]])]]))
 
 (defn spell-list-items [device-type]
   [:div.item-list
@@ -9520,8 +9712,8 @@
         device-type @(subscribe [:device-type])
         expanded? @(subscribe [:item-expanded? expanded-key])
         username @(subscribe [:username])
-        item-page-path (routes/path-for routes/dnd-e5-item-page-route :key (or id key))
-        item-page-route (routes/match-route item-page-path)]
+        item-page-path (routes/safe-path-for routes/dnd-e5-item-page-route :key (or id key))
+        item-page-route (when item-page-path (routes/match-route item-page-path))]
     [:div.main-text-color.item-list-item
      [:div.pointer
       [:div.flex.justify-cont-s-b.align-items-c
@@ -9539,17 +9731,18 @@
         [:div.p-10
          {:style character-display-style}
          [:div.flex.justify-cont-end.uppercase.align-items-c
-          [:button.form-button.m-l-5
-           {:on-click (make-event-handler :route item-page-route)}
-           "view"]
+          (when item-page-route
+            [:button.form-button.m-l-5
+             {:on-click (make-event-handler :route item-page-route)}
+             (ui "view")])
           (when (= username owner)
             [:button.form-button.m-l-5
              {:on-click (make-event-handler ::mi/edit-custom-item @(subscribe [::mi/custom-item id]))}
-             "edit"])
+             (ui "edit")])
           (when (= username owner)
             [:button.form-button.m-l-5
              {:on-click (make-event-handler ::mi/show-delete-confirmation id)}
-             "delete"])]
+             (ui "delete")])]
             (when @(subscribe [::mi/delete-confirmation-shown? id])
               [:div.p-20.flex.justify-cont-end
                [:div
@@ -9582,7 +9775,7 @@
        {:on-click (make-event-handler ::mi/new-item)}
        [:div.flex.align-items-c.white
         [svg-icon "beer-stein" 18 ""]
-        [:span.m-l-5 "New Item"]]]]
+        [:span.m-l-5 (ui "New Item")]]]]
      [:div.p-l-5.p-r-5.p-b-10
       [:div.p-b-10.p-l-10.p-r-10
        [:div.posn-rel

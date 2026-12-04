@@ -76,8 +76,25 @@
 (defn remove-ids [entity]
   (remove-orphan-ids-aux true entity))
 
-(defn selection-options [{:keys [::t/options]}]
-  options)
+(defn selection-options
+  "Options de una selection DEDUPLICADAS por ::t/key (y por nombre
+   normalizado si la option no tiene key): los catalogos SRD + homebrew +
+   custom pueden concatenar la misma opcion con la misma key y el selector
+   la mostraria dos veces. Se conserva la primera aparicion; las variantes
+   legitimas (+1/+2/+3, tipos distintos) tienen keys distintas y se respetan.
+   NUNCA se altera la ::t/key: las selecciones persistidas en fichas siguen
+   resolviendo."
+  [{:keys [::t/options]}]
+  (let [seen (volatile! #{})]
+    (into []
+          (keep (fn [o]
+                  (let [k (or (::t/key o)
+                              (str "name:" (s/lower-case (str (::t/name o)))))]
+                    (if (contains? @seen k)
+                      nil
+                      (do (vswap! seen conj k)
+                          o)))))
+          options)))
 
 (defn to-strict-selections [options path homebrew-paths]
   (mapv

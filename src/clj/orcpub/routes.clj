@@ -16,6 +16,7 @@
             [buddy.hashers :as hashers]
             [buddy.auth.middleware :refer [authentication-request]]
             [clojure.edn :as edn]
+            [cognitect.transit :as transit]
             [clojure.java.io :as io]
             [orcpub.time :as time :refer [hours ago from-now instant before?]]
             [clojure.string :as s]
@@ -30,11 +31,14 @@
             [bidi.bidi :as bidi]
             [orcpub.common :as common]
             [orcpub.route-map :as route-map]
+            [orcpub.db.schema :as schema]
             [orcpub.errors :as errors]
             [orcpub.privacy :as privacy]
             [orcpub.email :as email]
+            [orcpub.config :as config]
             [orcpub.index :refer [index-page]]
             [orcpub.pdf :as pdf]
+            [orcpub.i18n :as i18n]
             [orcpub.registration :as registration]
             [orcpub.entity.strict :as se]
             [orcpub.entity :as entity]
@@ -64,15 +68,17 @@
 
 (deftype FixedBuffer [^long len])
 
-(def ^:private jwt-secret
+(defn jwt-secret
   "JWT signing secret from SIGNATURE env var.
    nil when unset — check-auth returns 500 with a diagnostic message."
+  []
   (environ/env :signature))
 
-(when-not jwt-secret
+(when-not (jwt-secret)
   (println "WARNING: SIGNATURE env var is not set — all authenticated API calls will fail"))
 
-(def backend (backends/jws {:secret jwt-secret}))
+(defn backend []
+  (backends/jws {:secret (jwt-secret)}))
 
 (defn first-user-by [db query value]
   (let [result (d/q query
@@ -81,10 +87,26 @@
         user-id (ffirst result)]
     (d/pull db '[*] user-id)))
 
+(defn normalize-username
+  "trim + lower-case: clave de COMPARACION case-insensitive para usernames
+   (y para emails usados como login). El username CANONICO guardado en
+   Datomic conserva su capitalizacion original — se usa para el token JWT
+   y las respuestas; solo se usa el valor normalizado para buscar/comparar."
+  [username]
+  (some-> username s/trim s/lower-case))
+
+(defn normalize-email
+  "trim + lower-case para emails (ya se comparaban case-insensitive)."
+  [email]
+  (some-> email s/trim s/lower-case))
+
+;; Case-insensitive username lookup: compara (lower-case ?stored) contra el
+;; valor normalizado. CALLERS MUST PASS (normalize-username input).
 (def username-query
   '[:find ?e
     :in $ ?username
-    :where [?e :orcpub.user/username ?username]])
+    :where [?e :orcpub.user/username ?stored]
+           [(clojure.string/lower-case ?stored) ?username]])
 
 ;; Case-insensitive email lookup to guard against mixed-case legacy data.
 ;; Callers must pass a lowercased email.
@@ -95,33 +117,47 @@
            [(clojure.string/lower-case ?stored) ?email]])
 
 (defn find-user-by-username-or-email [db username-or-email]
-  (d/q
-   '[:find (pull ?e [*]) .
-     :in $ ?user-or-email
-     :where (or [?e :orcpub.user/username ?user-or-email]
-                [?e :orcpub.user/email ?user-or-email])]
-   db
-   username-or-email))
+  ;; Case-insensitive en username Y en email; devuelve la entidad canonica
+  ;; (con el :orcpub.user/username almacenado en BD).
+  (let [norm (normalize-username username-or-email)]
+    (or (d/q '[:find (pull ?e [*]) .
+               :in $ ?username
+               :where [?e :orcpub.user/username ?stored]
+                      [(clojure.string/lower-case ?stored) ?username]]
+             db norm)
+        (d/q '[:find (pull ?e [*]) .
+               :in $ ?email
+               :where [?e :orcpub.user/email ?stored]
+                      [(clojure.string/lower-case ?stored) ?email]]
+             db norm))))
 
 (defn find-user-by-username [db username]
+  ;; Case-insensitive; devuelve la entidad canonica almacenada en BD.
   (d/q '[:find (pull ?e [*]) .
          :in $ ?username
-         :where [?e :orcpub.user/username ?username]]
+         :where [?e :orcpub.user/username ?stored]
+                [(clojure.string/lower-case ?stored) ?username]]
        db
-       username))
+       (normalize-username username)))
 
 (defn lookup-user-by-username [db username password]
+  ;; Username case-insensitive (lower-case en la query). La contrasena se
+  ;; comprueba TAL CUAL con buddy.hashers/check: 100% case-sensitive, sin
+  ;; ninguna transformacion. El pull devuelve la entidad canonica, asi el
+  ;; token JWT usa el username almacenado en BD con su capitalizacion original.
   (let [user (d/q '[:find (pull ?e [*]) .
                     :in $ [?username ?password]
                     :where
-                    [?e :orcpub.user/username ?username]
+                    [?e :orcpub.user/username ?stored]
+                    [(clojure.string/lower-case ?stored) ?username]
                     [?e :orcpub.user/password ?enc]
                     [(buddy.hashers/check ?password ?enc)]]
                   db
-                  [username password])]
+                  [(normalize-username username) password])]
     user))
 
 (defn lookup-user-by-email [db email password]
+  ;; Email case-insensitive (trim + lower-case); contrasena tal cual (case-sensitive).
   (let [user (first-user-by db
                          '{:find [?e]
                            :in [$ [?email ?password]]
@@ -130,7 +166,7 @@
                                     ?email]
                                    [?e :orcpub.user/password ?enc]
                                    [(buddy.hashers/check ?password ?enc)]]}
-                         [(s/lower-case email) password])]
+                         [(normalize-email email) password])]
     user))
 
 (defn lookup-user [db username password]
@@ -150,13 +186,17 @@
   (interceptor/interceptor
    {:name :check-auth
     :enter (fn [context]
-             (if-not jwt-secret
+             (if-not (jwt-secret)
                (terminate-request context 500
                                   "Server misconfigured: SIGNATURE env var not set")
                (try
                  (let [request (:request context)
-                       updated-request (authentication-request request backend)
-                       username (get-in updated-request [:identity :user])]
+                       ;; Accept both "Bearer <jwt>" (frontend + e2e tests) and legacy "Token <jwt>"
+                       ;; Authorization prefixes.
+                       token (when-let [h (get-in request [:headers "authorization"])] (s/replace-first h #"^(?:Bearer|Token)\s+" ""))
+                        claims (when token (try (jwt/unsign token (jwt-secret)) (catch Exception e nil)))
+                        updated-request (assoc request :identity claims)
+                       username (:user claims)]
                    (if (and (:identity updated-request)
                             username)
                      (assoc context :request (assoc updated-request :username username))
@@ -165,6 +205,23 @@
                    (terminate-request context 401
                                       (str "Authentication failed: "
                                            (.getMessage e)))))))}))
+
+(def require-role-dm
+  "RBAC interceptor: allows the request through only if the JWT identity
+   (populated by check-auth) carries :role \"DM\". Otherwise terminates the
+   chain with HTTP 403 and a JSON body
+   {\"error\": \"Acceso denegado. Se requiere rol DM.\"}.
+   Must be chained AFTER check-auth."
+  (interceptor/interceptor
+   {:name :require-role-dm
+    :enter (fn [context]
+             (let [role (get-in context [:request :identity :role])]
+               (if (= "DM" role)
+                 context
+                 (-> context
+                     terminate
+                     (assoc :response {:status 403
+                                       :body {:error "Acceso denegado. Se requiere rol DM."}})))))}))
 
 (defn party-owner [db id]
   (d/q '[:find ?owner .
@@ -227,10 +284,16 @@
                       data
                       {:error error-key})})
 
-(defn create-token [username exp]
-  (jwt/sign {:user username
-             :exp exp}
-            (environ/env :signature)))
+(defn create-token
+  "Signs a JWT for `username`. When `role` is provided it is embedded in the
+   token claims so RBAC interceptors (e.g. require-role-dm) can authorize
+   without an extra DB lookup."
+  ([username exp] (create-token username exp nil))
+  ([username exp role]
+   (jwt/sign (cond-> {:user username
+                      :exp exp}
+               (some? role) (assoc :role role))
+             (environ/env :signature))))
 
 (defn following-usernames [db ids]
   (map :orcpub.user/username
@@ -250,17 +313,21 @@
     (assoc :pending-email (:orcpub.user/pending-email user))))
 
 (defn bad-credentials-response [db username ip]
-  (security/add-failed-login-attempt! username ip)
-  (if (security/too-many-attempts-for-username? username)
-    (login-error errors/too-many-attempts)
-    (let [user-for-username (find-user-by-username-or-email db username)]
-      (login-error (if (:db/id user-for-username)
-                     errors/bad-credentials
-                     errors/no-account)))))
+  ;; La clave de rate-limit se normaliza (trim + lower-case) para que
+  ;; "Sandra", "sandra" y " SANDRA " compartan el mismo bucket de intentos.
+  (let [username (normalize-username username)]
+    (security/add-failed-login-attempt! username ip)
+    (if (security/too-many-attempts-for-username? username)
+      (login-error errors/too-many-attempts)
+      (let [user-for-username (find-user-by-username-or-email db username)]
+        (login-error (if (:db/id user-for-username)
+                       errors/bad-credentials
+                       errors/no-account))))))
 
 (defn create-login-response [db conn user id & [headers]]
   (let [token (create-token (:orcpub.user/username user)
-                            (-> auth/token-lifetime-hours hours from-now))
+                            (-> auth/token-lifetime-hours hours from-now)
+                            (:orcpub.user/role user))
         now (java.util.Date.)]
     (when auth/track-last-login?
       (d/transact conn [{:db/id id
@@ -305,7 +372,7 @@
                               :where [[?e :orcpub.user/email ?email-2]
                                       [(clojure.string/lower-case ?email-2)
                                        ?email]]}
-                            (s/lower-case email))]
+                            (normalize-email email))]
     user))
 
 (defn base-url [{:keys [scheme headers]}]
@@ -342,33 +409,57 @@
                         {:error :verification-failed}
                         e))))))
 
+(def allowed-registration-roles
+  "Roles that may be injected via the register endpoint when
+   config/allow-register-role? is enabled (local E2E tests / admin bootstrap
+   only). Web registration otherwise always creates a \"Jugador\"."
+  #{"Admin" "DM" "Jugador"})
+
 (defn register [{:keys [json-params db conn] :as request}]
-  (let [{:keys [username email password send-updates?]} json-params
+  (let [{:keys [username email password send-updates? role]} json-params
         username (when username (s/trim username))
         email (when email (s/lower-case (s/trim email)))
         password (when password (s/trim password))
+        ;; Role injection is only honored when explicitly enabled via
+        ;; ALLOW_REGISTER_ROLE=true (never in production) and only for a
+        ;; whitelisted role value.
+        requested-role (when (and (config/allow-register-role?)
+                                  (contains? allowed-registration-roles role))
+                         role)
+        ;; Unicidad de username CASE-INSENSITIVE: bloquea registrar "sandra"
+        ;; si ya existe "Sandra" (y viceversa). El username guardado conserva
+        ;; la capitalizacion dada (ya viene con trim) como forma canonica.
         validation (registration/validate-registration
-                    json-params
+                    (assoc json-params :username username :email email)
                     (seq (d/q email-query db email))
-                    (seq (d/q username-query db username)))
+                    (seq (d/q username-query db (normalize-username username))))
         now (java.util.Date.)]
     (try
       (if (seq validation)
         {:status 400
          :body validation}
-        (do-verification
-         request
-         json-params
-         conn
-         (merge
-          {:orcpub.user/email email
-           :orcpub.user/username username
-           :orcpub.user/password (hashers/encrypt password)
-           :orcpub.user/send-updates? send-updates?
-           :orcpub.user/created now}
-          (when auth/record-last-login-at-registration?
-            {:orcpub.user/last-login now})
-          (user-data/registration-defaults))))
+        (let [tx-data (merge
+                       {:orcpub.user/email email
+                        :orcpub.user/username username
+                        :orcpub.user/password (hashers/encrypt password)
+                        :orcpub.user/send-updates? send-updates?
+                        :orcpub.user/created now
+                        :orcpub.user/verified? true}
+                       (when auth/record-last-login-at-registration?
+                         {:orcpub.user/last-login now})
+                       (user-data/registration-defaults)
+                       (when requested-role
+                         {:orcpub.user/role requested-role}))]
+          @(d/transact conn [tx-data])
+          (let [updated-db (d/db conn)
+                user-id (ffirst (d/q username-query updated-db (normalize-username username)))
+                user (d/entity updated-db user-id)
+                token (create-token username
+                                    (-> auth/token-lifetime-hours hours from-now)
+                                    (:orcpub.user/role user))]
+            {:status 200
+             :body {:user-data (user-body updated-db user)
+                    :token token}})))
       (catch Throwable e (prn e) (throw e)))))
 
 (def user-for-verification-key-query
@@ -385,12 +476,15 @@
   (first-user-by db user-for-verification-key-query key))
 
 (defn user-id-for-username [db username]
+  ;; Case-insensitive: resuelve la ENTIDAD canonica aunque el caller envie
+  ;; otra capitalizacion ("SANDRA" -> entidad de "Sandra").
   (d/q
    '[:find ?e .
      :in $ ?username
-     :where [?e :orcpub.user/username ?username]]
+     :where [?e :orcpub.user/username ?stored]
+            [(clojure.string/lower-case ?stored) ?username]]
    db
-   username))
+   (normalize-username username)))
 
 (defn verify [{:keys [query-params db conn] :as request}]
   (if-let [key (:key query-params)]
@@ -556,7 +650,7 @@
   (try
     (let [{:keys [password verify-password]} json-params
           username (:user identity)
-          {:keys [:db/id] :as user} (first-user-by db username-query username)]
+          {:keys [:db/id] :as user} (first-user-by db username-query (normalize-username username))]
       (cond
         (not= password verify-password) {:status 400 :message "Passwords do not match"}
         (seq (registration/validate-password password)) {:status 400 :message "New password is invalid"}
@@ -641,7 +735,7 @@
                                    {:error :invalid-pdf-data}
                                    e))))
         
-        {:keys [image-url image-url-failed faction-image-url faction-image-url-failed spells-known custom-spells spell-save-dcs spell-attack-mods print-spell-cards? print-character-sheet-style? print-spell-card-dc-mod? print-card-back-logo? card-back-logo-faded? print-bw? bw-faded? character-name class-level player-name flatten?]} fields
+        {:keys [image-url image-url-failed faction-image-url faction-image-url-failed spells-known custom-spells spell-save-dcs spell-attack-mods print-spell-cards? print-character-sheet-style? print-spell-card-dc-mod? print-card-back-logo? card-back-logo-faded? print-bw? bw-faded? character-name class-level player-name flatten? pdf-lang]} fields
 
         ;; Printer-friendly mode: monochrome spell-card icons + a forced solid-black
         ;; card-back logo (no color anywhere on the cards). bw-faded? picks the
@@ -680,6 +774,9 @@
         
     ;; PDFBox 3.x: Loader/loadPDF accepts byte[], File, or RandomAccessRead —
     ;; NOT InputStream. Read the resource stream into a byte array first.
+    ;; PROMPT 4B: el cliente envia :pdf-lang en el spec; aqui se fija el idioma
+    ;; de las etiquetas server-side (tarjetas de conjuro) durante esta request.
+    (binding [i18n/*force-lang* (keyword (or pdf-lang "en"))]
     (with-open [doc (Loader/loadPDF (.readAllBytes input))]
       ;; Fillable in every browser by default. The old non-Chrome flattening was a
       ;; workaround for Firefox ignoring NeedAppearances; write-fields! now bakes
@@ -705,7 +802,7 @@
           2 (pdf/draw-image! doc (pdf/get-page doc 1) faction-image-url 5.88 2.4 1.905 1.52)
           3 (pdf/draw-image! doc (pdf/get-page doc 1) faction-image-url 5.88 2.0 1.905 1.52)
           4 nil))
-      (.save doc output))
+      (.save doc output)))
     (let [a (.toByteArray output)]
       {:status 200
        :headers {"Content-Disposition" (str "inline; filename=\"" filename "\"")}
@@ -783,13 +880,30 @@
              str)})
 
 (defn check-username [{:keys [db query-params]}]
-  (check-field username-query (:username query-params) db))
+  ;; Disponibilidad case-insensitive: "SANDRA" esta tomada si existe "Sandra".
+  (check-field username-query (normalize-username (:username query-params)) db))
 
 (defn check-email [{:keys [db query-params]}]
-  (check-field email-query (some-> (:email query-params) s/lower-case) db))
+  (check-field email-query (normalize-email (:email query-params)) db))
 
 (defn character-for-id [db id]
   (d/pull db '[*] id))
+
+(defn ensure-entity-id
+  "Garantiza que un mapa de entidad devuelto por la API lleve :id no nulo
+  (el cliente lo usa en bidi/path-for; si faltara lanzaria ExceptionInfo
+  \"Cannot form URI without a value given for :id parameter\"). Si :id es
+  nil se toma de :db/id. Devuelve el mapa tal cual si no es un mapa o no
+  tieneningun id."
+  [m]
+  (if (and (map? m) (nil? (:id m)) (:db/id m))
+    (assoc m :id (:db/id m))
+    m))
+
+(defn ensure-entity-ids
+  "Versión de ensure-entity-id para colecciones de entidades."
+  [coll]
+  (mapv ensure-entity-id coll))
 
 (defn diff-branch [ids]
   (fn [n]
@@ -819,13 +933,15 @@
                       e)))))
 
 (defn email-for-username [db username]
+  ;; Case-insensitive; resuelve la entidad canonica.
   (d/q '[:find ?email .
          :in $ ?username
          :where
-         [?e :orcpub.user/username ?username]
+         [?e :orcpub.user/username ?stored]
+         [(clojure.string/lower-case ?stored) ?username]
          [?e :orcpub.user/email ?email]]
        db
-       username))
+       (normalize-username username)))
 
 (defn update-entity [conn username entity owner-prop]
   (try
@@ -890,10 +1006,230 @@
          ::se/game-version :e5
          ::se/type :character))
 
+(defn character-access?
+  "True when `username` may open/edit the character entity `id`: when he is
+  the ::se/owner, or when the ficha carries him as :orcpub.character/player
+  (fichas asignadas por un DM) or as :orcpub.character/dm (fichas gestionadas
+  por el DM). Los campos se leen tanto en atributos raiz como dentro de
+  ::se/values (donde viven realmente)."
+  [db username id]
+  (let [user (find-user-by-username db username)
+        email (:orcpub.user/email user)
+        char (d/pull db '[::se/owner
+                          :orcpub.character/player
+                          :orcpub.character/dm
+                          {::se/values [:orcpub.character/player
+                                        :orcpub.character/dm
+                                        :orcpub.character/campaign-id]}]
+                     id)
+        owner (::se/owner char)
+        player (or (:orcpub.character/player char)
+                   (get-in char [::se/values :orcpub.character/player]))
+        dm (or (:orcpub.character/dm char)
+               (get-in char [::se/values :orcpub.character/dm]))]
+    (boolean (or ((set [username email]) owner)
+                 (= username player)
+                 (= username dm)))))
+
+(defn- campaign-by-uuid-str
+  "Look up a campaign by its UUID string (nil when blank/invalid/missing)."
+  [db cid-str]
+  (when-not (s/blank? cid-str)
+    (try
+      (d/q '[:find (pull ?e [:db/id
+                             :orcpub.campaign/id
+                             :orcpub.campaign/dm
+                             :orcpub.campaign/players]) .
+             :in $ ?cid
+             :where [?e :orcpub.campaign/id ?cid]]
+           db
+           (java.util.UUID/fromString cid-str))
+      (catch Exception _ nil))))
+
+(defn- character-role
+  "Role of `username` from Datomic (defaults to \"Jugador\" for legacy users)."
+  [db username]
+  (or (:orcpub.user/role (find-user-by-username db username))
+      "Jugador"))
+
+(defn- dm-role?
+  "True when `username` has role DM or Admin in Datomic (control total sobre
+  todas las fichas)."
+  [db username]
+  (contains? #{"DM" "Admin"} (character-role db username)))
+
+(defn- blank-str?
+  "True when `v` is nil or a blank string (\"\" / whitespace)."
+  [v]
+  (or (nil? v) (and (string? v) (s/blank? v))))
+
+(defn- client-dm-value
+  "Valor de :orcpub.character/dm enviado por el cliente en `character`
+  (atributo raiz o dentro de ::se/values), normalizado a string no vacia."
+  [character]
+  (some-> (or (:orcpub.character/dm character)
+              (get-in character [::se/values :orcpub.character/dm]))
+          str s/trim not-empty))
+
+(defn- allowed-dm-for-player
+  "REGLA CONDICIONAL de :dm para un usuario SIN rol DM:
+   - si en BD (`admin-dm`) hay un DM asignado (no blank), ese valor se impone
+     SIEMPRE: el Jugador no puede modificar ni vaciar :dm;
+   - si en BD :dm esta vacio (nil/blank), se acepta el valor del cliente
+     (`client-dm`) SOLO si es un usuario con rol DM/Admin; si no, nil."
+  [db admin-dm client-dm]
+  (cond
+    (not (blank-str? admin-dm)) admin-dm
+    (blank-str? client-dm) nil
+    (dm-role? db client-dm) client-dm
+    :else nil))
+
+(def ^:private character-admin-keys
+  "Los 3 campos administrativos de asignacion que un Jugador jamas puede
+  modificar: DM, campana y jugador asignado."
+  [:orcpub.character/dm :orcpub.character/campaign-id :orcpub.character/player])
+
+(defn- character-admin-values
+  "Valores REALES de los 3 campos administrativos leidos de la entidad `entity`
+  en BD, tanto en atributos raiz como dentro de ::se/values."
+  [entity]
+  (let [values (::se/values entity)]
+    (into {}
+          (map (fn [k] [k (or (get entity k) (get values k))]))
+          character-admin-keys)))
+
+(defn- force-admin-fields
+  "BLINDAJE RBAC: sobreescribe en `character` los 3 campos administrativos con
+  los valores `admin` (venidos de BD), tanto en el mapa raiz como dentro de
+  ::se/values. Un Jugador no puede cambiar DM/campaña/jugador aunque envie una
+  peticion manipulada. Los valores nil se normalizan a \"\" porque Datomic
+  rechaza nil en las transacciones (:db.error/nil-value)."
+  [character admin]
+  (let [aval (fn [k] (or (get admin k) ""))
+        with-root (reduce (fn [c k] (assoc c k (aval k)))
+                          character
+                          character-admin-keys)
+        values (get with-root ::se/values {})
+        values' (merge (or values {}) (into {} (map (fn [k] [k (aval k)])) character-admin-keys))]
+    (assoc with-root ::se/values values')))
+
+(defn apply-character-rbac
+  "Enforce the Jugador/DM rules on a strict character map before persisting.
+  Returns {:response {...}} to reject the request, or {:character m} listo
+  para transaccionar:
+   - Ficha EXISTENTE (con :db/id): el DM (rol DM/Admin) tiene control total.
+     Un Jugador solo puede guardar fichas a las que tenga acceso (owner,
+     :player o :dm); si no, 403. Si tiene acceso, :player y :campaign-id se
+     sobreescriben SIEMPRE con los valores reales de BD (blindaje anti
+     peticiones manipuladas). El campo :dm es CONDICIONAL: si en BD ya tiene
+     un DM asignado se impone el de BD (bloqueado para el Jugador); si esta
+     vacio, el Jugador puede asignar un DM (solo usuarios con rol DM; otro
+     valor -> 400).
+   - Ficha NUEVA creada por un Jugador: :player se fuerza a su username y
+     :campaign-id queda nil; :dm puede asignarse a un usuario con rol DM.
+   - Ficha NUEVA creada por un DM: puede asignar cualquier jugador existente,
+     queda registrado como :dm, y la campana debe ser suya."
+  [db username character]
+  (let [values (get character ::se/values {})
+        player (some-> (get values :orcpub.character/player) str s/trim)
+        ;; Lookup case-insensitive del player: se almacena su username canonico.
+        player-eid (when-not (s/blank? player)
+                     (ffirst (d/q username-query db (normalize-username player))))
+        player (or (when player-eid
+                     (:orcpub.user/username (d/entity db player-eid)))
+                   player)
+        campaign-id (some-> (get values :orcpub.character/campaign-id) str s/trim)
+        campaign (campaign-by-uuid-str db campaign-id)
+        existing-id (:db/id character)
+        existing (when existing-id (d/pull db '[*] existing-id))
+        set-fields (fn [player dm cid]
+                     (assoc character ::se/values
+                            (merge (or values {})
+                                   {:orcpub.character/player (or player "")
+                                    :orcpub.character/dm (or dm "")
+                                    :orcpub.character/campaign-id (or cid "")})))]
+    (cond
+      ;; ---- ficha existente pero no encontrada en BD ----
+      (and existing-id (nil? existing))
+      {:response {:status 404 :body {:error "Ficha no encontrada"}}}
+
+      ;; ---- ficha existente ----
+      existing
+      (if (dm-role? db username)
+        {:character character} ; DM: control total, conserva los 3 campos del body
+        (if (character-access? db username existing-id)
+          ;; Jugador con acceso: blindaje de :player/:campaign-id desde BD y
+          ;; regla condicional de :dm (bloqueado si en BD ya hay DM asignado;
+          ;; asignable solo a un usuario con rol DM si en BD esta vacio).
+          (let [admin (character-admin-values existing)
+                bd-dm (:orcpub.character/dm admin)
+                client-dm (client-dm-value character)]
+            (cond
+              (not (blank-str? bd-dm))
+              {:character (force-admin-fields character admin)}
+
+              (and client-dm (not (dm-role? db client-dm)))
+              {:response {:status 400
+                          :body {:error "El DM asignado debe ser un usuario con rol DM"}}}
+
+              :else
+              {:character (force-admin-fields character
+                                              (assoc admin :orcpub.character/dm
+                                                     (allowed-dm-for-player db bd-dm client-dm)))}))
+          {:response {:status 403 :body {:error "No tienes permiso para editar esta ficha"}}}))
+
+      ;; ---- ficha nueva ----
+      :else
+      (if (dm-role? db username)
+        (let [player (if (s/blank? player) username player)]
+          (cond
+            (and (not (s/blank? player)) (nil? player-eid))
+            {:response {:status 400 :body {:error (str "Jugador no encontrado: " player)}}}
+
+            (and (not (s/blank? campaign-id)) (nil? campaign))
+            {:response {:status 400 :body {:error "Campana no encontrada"}}}
+
+            (and campaign (not= (:orcpub.campaign/dm campaign) username))
+            {:response {:status 403 :body {:error "No eres el DM propietario de esta campana"}}}
+
+            :else
+            {:character (set-fields player username campaign-id)}))
+        ;; Jugador creando ficha nueva: player = su username; campaign-id
+        ;; bloqueado (nil); :dm asignable solo a un usuario con rol DM.
+        (let [client-dm (client-dm-value character)]
+          (if (and client-dm (not (dm-role? db client-dm)))
+            {:response {:status 400
+                        :body {:error "El DM asignado debe ser un usuario con rol DM"}}}
+            {:character (force-admin-fields character
+                                            {:orcpub.character/player username
+                                             :orcpub.character/dm (when client-dm client-dm)
+                                             :orcpub.character/campaign-id nil})}))))))
+
 (defn update-character [db conn character username]
   (let [id (:db/id character)]
-    (if (owns-entity? db username id)
+    (if (or (dm-role? db username) (character-access? db username id))
       (let [current-character (d/pull db '[*] id)
+            owner (::se/owner current-character)
+            ;; Preserve the original owner when the editor only has access
+            ;; via :orcpub.character/player or :orcpub.character/dm (e.g. a
+            ;; Jugador editing a ficha assigned by the DM).
+            new-owner (if ((set [username (email-for-username (d/db conn) username)]) owner)
+                        username
+                        owner)
+            ;; BLINDAJE (defensa en profundidad): un usuario que no sea DM
+            ;; (Jugador) nunca puede tocar :player ni :campaign-id; se
+            ;; restauran desde la entidad actual en BD. El campo :dm es
+            ;; condicional: si en BD ya tiene DM asignado se impone ese valor;
+            ;; si esta vacio, se permite asignar el DM enviado (ya validado
+            ;; por apply-character-rbac) solo si es usuario con rol DM.
+            character (if (dm-role? db username)
+                        character
+                        (let [admin (character-admin-values current-character)
+                              admin (assoc admin :orcpub.character/dm
+                                           (allowed-dm-for-player db
+                                                                  (:orcpub.character/dm admin)
+                                                                  (client-dm-value character)))]
+                          (force-admin-fields character admin)))
             problems [] #_(dnd-e5-char-type-problems current-character)
             current-valid? (spec/valid? ::se/entity current-character)]
         (when-not current-valid?
@@ -907,7 +1243,7 @@
                   tx [[:db/retractEntity (:db/id current-character)]
                       (-> new-character
                           (assoc :db/id "tempid"
-                                 :orcpub.entity.strict/owner username)
+                                 :orcpub.entity.strict/owner new-owner)
                           add-dnd-5e-character-tags)]
                   result @(d/transact conn tx)]
               (d/pull (d/db conn) '[*] (-> result :tempids (get "tempid"))))
@@ -921,11 +1257,11 @@
                                retract-ids)
                   tx (conj retractions
                            (-> new-character
-                               (assoc :orcpub.entity.strict/owner username)
+                               (assoc :orcpub.entity.strict/owner new-owner)
                                add-dnd-5e-character-tags))]
               @(d/transact conn tx)
               (d/pull (d/db conn) '[*] id)))))
-      (throw (ex-info "Not user character"
+      (throw (ex-info "Forbidden: not user character"
                       {:error :not-user-character})))))
 
 (defn create-new-character
@@ -971,20 +1307,31 @@
     (try
       (if-let [data (spec/explain-data ::se/entity character)]
         {:status 400 :body data}
-        (let [clean-character (clean-up-character character)
-              updated-character (if (:db/id clean-character)
-                                  (update-character db conn clean-character username)
-                                  (create-new-character conn clean-character username))]
-          {:status 200 :body updated-character}))
+        (let [{:keys [response character]} (apply-character-rbac db username character)]
+          (if response
+            response
+            (let [clean-character (clean-up-character character)
+                  updated-character (if (:db/id clean-character)
+                                      (update-character db conn clean-character username)
+                                      (create-new-character conn clean-character username))]
+              {:status 200 :body (ensure-entity-id updated-character)}))))
       (catch clojure.lang.ExceptionInfo e
         (let [data (ex-data e)]
           (case (:error data)
             :character-problems {:status 400 :body (:problems data)}
-            :not-user-character {:status 401 :body "You do not own this character"}
+            :not-user-character {:status 403 :body {:error "No tienes permiso para editar esta ficha"}}
             (throw e))))   ; re-throw unrecognised ExceptionInfo (e.g. :db/error from Datomic)
       (catch Exception e (prn "ERROR" e) (throw e)))))
 
 (defn save-character [{:keys [db transit-params body conn identity] :as request}]
+  (do-save-character db conn transit-params identity))
+
+(defn put-character
+  "PUT /dnd/5e/characters/:id — igual que POST /dnd/5e/characters pero sobre la
+  ruta con :id (el body strict lleva el :db/id). Aplica el mismo RBAC que
+  save-character (403 si no es owner/player/dm; blindaje de los 3 campos
+  administrativos para Jugadores)."
+  [{:keys [db transit-params body conn identity] :as request}]
   (do-save-character db conn transit-params identity))
 
 (defn owns-item [db username item-id]
@@ -1037,45 +1384,79 @@
                    username)]
     {:status 200 :body (map first items)}))
 
+(defn- character-visible-ids
+  "Entity ids of the fichas visible to `username` in \"Mis personajes\":
+  owned by him (username or legacy email), plus — depending on role —
+  fichas where he is :orcpub.character/player (Jugador: fichas asignadas por
+  un DM) or :orcpub.character/dm (DM: fichas de sus jugadores)."
+  [db user username]
+  (let [role (or (:orcpub.user/role user) "Jugador")
+        jug? (= "Jugador" role)
+        own-ids (d/q '[:find ?e
+                       :in $ [?idents ...]
+                       :where [?e ::se/owner ?idents]]
+                     db
+                     [(:orcpub.user/username user)
+                      (:orcpub.user/email user)])
+        player-q '[:find ?e
+                    :in $ ?username
+                    :where
+                    [?e ::se/values ?v]
+                    [?v :orcpub.character/player ?username]]
+        dm-q '[:find ?e
+                :in $ ?username
+                :where
+                [?e ::se/values ?v]
+                [?v :orcpub.character/dm ?username]]
+        access-ids (if jug?
+                     (d/q player-q db username)
+                     (concat (d/q player-q db username)
+                             (d/q dm-q db username)))]
+    (distinct (concat (map first own-ids) (map first access-ids)))))
+
 (defn character-list [{:keys [db identity] :as request}]
   (let [username (:user identity)
         user (find-user-by-username-or-email db username)
-        ids (d/q '[:find ?e
-                   :in $ [?idents ...]
-                   :where
-                   [?e ::se/owner ?idents]]
-                 db
-                 [(:orcpub.user/username user)
-                  (:orcpub.user/email user)])
-        characters (d/pull-many db '[*] (map first ids))]
-    {:status 200 :body characters}))
+        ids (character-visible-ids db user username)
+        characters (d/pull-many db '[*] ids)]
+    {:status 200 :body (ensure-entity-ids characters)}))
 
 (defn character-summary-list [{:keys [db body conn identity] :as request}]
   (let [username (:user identity)
         user (find-user-by-username-or-email db username)
         following-ids (map :db/id (:orcpub.user/following user))
         following-usernames (following-usernames db following-ids)
-        results (d/q '[:find (pull ?e [:db/id
-                                       ::se/summary
-                                       ::se/owner])
+        own-ids (d/q '[:find ?e
                        :in $ [?idents ...]
-                       :where
-                       [?e ::se/owner ?idents]]
+                       :where [?e ::se/owner ?idents]]
                      db
                      (concat
                       [(:orcpub.user/username user)
                        (:orcpub.user/email user)]
                       following-usernames))
+        access-ids (character-visible-ids db user username)
+        results (d/pull-many db '[:db/id
+                                  ::se/summary
+                                  ::se/owner
+                                  {::se/values [:orcpub.character/player
+                                                :orcpub.character/dm
+                                                :orcpub.character/campaign-id]}]
+                             (distinct (concat (map first own-ids) access-ids)))
         characters (mapv
-                    (fn [[{:keys [:db/id ::se/owner ::se/summary]}]]
+                    (fn [{:keys [:db/id ::se/owner ::se/summary ::se/values]}]
                       (assoc
                        summary
                        :db/id id
+                       :id id
                        ::se/owner (if (= owner (:orcpub.user/email user))
                                     (:orcpub.user/username user)
-                                    owner)))
+                                    owner)
+                       ;; campos de asignacion (solo lectura en el cliente)
+                       :player (:orcpub.character/player values)
+                       :dm (:orcpub.character/dm values)
+                       :campaign-id (:orcpub.character/campaign-id values)))
                     results)]
-    {:status 200 :body characters}))
+    {:status 200 :body (ensure-entity-ids characters)}))
 
 (defn follow-user
   "Adds a user to the authenticated user's following list.
@@ -1138,8 +1519,15 @@
                     (Long/parseLong id))
         username (:user identity)
         character (d/pull db '[*] parsed-id)
+        values (::se/values character)
+        dm-of (or (:orcpub.character/dm character)
+                  (:orcpub.character/dm values))
         problems [] #_(dnd-e5-char-type-problems character)]
-    (if (owns-entity? db username parsed-id)
+    ;; Pueden borrar: el owner, el DM de la ficha, o cualquier usuario con
+    ;; rol DM (control total). Un Jugador no puede borrar fichas de otros.
+    (if (or (owns-entity? db username parsed-id)
+            (dm-role? db username)
+            (= username dm-of))
       (if (empty? problems)
         (errors/with-db-error-handling :character-deletion-failed
           {:character-id parsed-id}
@@ -1147,14 +1535,14 @@
           @(d/transact conn [[:db/retractEntity parsed-id]])
           {:status 200})
         {:status 400 :body problems})
-      {:status 401 :body "You do not own this character"})))
+      {:status 403 :body {:error "No tienes permiso para borrar esta ficha"}})))
 
 (defn get-character-for-id [db id]
   (let [{:keys [::se/owner] :as character} (d/pull db '[*] id)
         problems [] #_(dnd-e5-char-type-problems character)]
     (if (or (not owner) (seq problems))
       {:status 400 :body problems}
-      {:status 200 :body character})))
+      {:status 200 :body (ensure-entity-id character)})))
 
 (defn character-summary-for-id [db id]
   ;; Fixed: bare destructuring outside let silently returned nil
@@ -1162,7 +1550,9 @@
     summary))
 
 (defn get-character
-  "Retrieves a character by ID.
+  "Retrieves a character by ID. Auth required (check-auth): only the owner, the
+  assigned :player, the :dm of the ficha, or a user with role DM may read it
+  (403 otherwise, 404 when it does not exist).
 
   Args:
     request - HTTP request with character ID in path params
@@ -1172,12 +1562,22 @@
 
   Throws:
     ExceptionInfo on invalid ID format"
-  [{:keys [db] {:keys [:id]} :path-params}]
+  [{:keys [db identity] {:keys [:id]} :path-params}]
   (let [parsed-id (errors/with-validation :invalid-character-id
                     {:id id}
                     "Invalid character ID format"
-                    (Long/parseLong id))]
-    (get-character-for-id db parsed-id)))
+                    (Long/parseLong id))
+        username (:user identity)
+        character (d/pull db '[*] parsed-id)]
+    (cond
+      (nil? character)
+      {:status 404 :body {:error "Ficha no encontrada"}}
+
+      (or (dm-role? db username) (character-access? db username parsed-id))
+      (get-character-for-id db parsed-id)
+
+      :else
+      {:status 403 :body {:error "No tienes permiso para ver esta ficha"}})))
 
 (defn report-character-problem
   "User-initiated report that a character failed to load. Auth required. Emails
@@ -1199,6 +1599,86 @@
         user (find-user-by-username-or-email db username)]
     {:status 200 :body (user-body db user)}))
 
+(defn list-users
+  "GET /api/users — protected by check-auth + require-role-dm. Returns the
+  registered users ({:username :role}) so a DM can pick which player a
+  character ficha is assigned to."
+  [{:keys [db] :as request}]
+  (let [users (d/q '[:find [(pull ?e [:orcpub.user/username :orcpub.user/role]) ...]
+                     :where [?e :orcpub.user/username _]]
+                   db)]
+    {:status 200
+     :body (mapv (fn [{:keys [:orcpub.user/username :orcpub.user/role]}]
+                   {:username username
+                    :role (or role "Jugador")})
+                 users)}))
+
+(defn list-dm-users
+  "GET /api/dms — protected by check-auth (CUALQUIER usuario autenticado,
+  también Jugadores). Returns [{:username :role}] solo de los usuarios con rol
+  DM/Admin, para que un Jugador pueda elegir DM en el selector de la ficha
+  (la lista completa de usuarios sigue siendo solo para DMs)."
+  [{:keys [db]}]
+  (let [users (d/q '[:find [(pull ?e [:orcpub.user/username :orcpub.user/role]) ...]
+                     :where [?e :orcpub.user/username _]]
+                   db)]
+    {:status 200
+     :body (mapv (fn [{:keys [:orcpub.user/username :orcpub.user/role]}]
+                   {:username username
+                    :role (or role "DM")})
+                 (filter (fn [{:keys [:orcpub.user/role]}]
+                           (contains? #{"DM" "Admin"} (or role "Jugador")))
+                         users))}))
+
+(def valid-roles
+  "Roles assignable through PUT /api/users/:username/role."
+  #{"DM" "Jugador"})
+
+(defn dm-count
+  "Number of users currently holding the \"DM\" role."
+  [db]
+  (ffirst (d/q '[:find (count ?e)
+                 :where [?e :orcpub.user/role "DM"]]
+               db)))
+
+(defn set-user-role
+  "PUT /api/users/:username/role — protected by check-auth + require-role-dm.
+
+   Body: {\"role\": \"DM\"} or {\"role\": \"Jugador\"}.\n
+   - 400 if the role is not in `valid-roles`
+   - 404 if the target user does not exist
+   - 400 if a DM would be demoted to \"Jugador\" while being the last DM
+   - 200 {:username ... :role ...} after transacting :orcpub.user/role"
+  [{:keys [db conn json-params path-params]}]
+  (let [username (:username path-params)
+        role (:role json-params)]
+    (cond
+      (not (contains? valid-roles role))
+      {:status 400
+       :body {:error "Rol inválido: usa \"DM\" o \"Jugador\"."}}
+
+      :else
+      ;; user-id-for-username es case-insensitive: resuelve la entidad
+      ;; canonica aunque el path venga con otra capitalizacion.
+      (if-let [user-id (user-id-for-username db username)]
+        (let [user-entity (d/entity db user-id)
+              canonical-username (:orcpub.user/username user-entity)
+              current-role (:orcpub.user/role user-entity)]
+          (if (and (= "DM" current-role)
+                   (not= "DM" role)
+                   (<= (dm-count db) 1))
+            {:status 400
+             :body {:error "No puedes quitar el rol al único DM"}}
+            (do
+              @(d/transact conn [{:db/id user-id
+                                  :orcpub.user/role role}])
+              ;; Se responde con el username CANONICO almacenado en BD.
+              {:status 200
+               :body {:username canonical-username
+                      :role role}})))
+        {:status 404
+         :body {:error (str "Usuario no encontrado: " username)}}))))
+
 (defn delete-user
   "Deletes the authenticated user's account.
 
@@ -1214,14 +1694,70 @@
   (let [username (:user identity)
         user (d/q '[:find ?u .
                     :in $ ?username
-                    :where [?u :orcpub.user/username ?username]]
+                    :where [?u :orcpub.user/username ?stored]
+                           [(clojure.string/lower-case ?stored) ?username]]
                   db
-                  username)]
+                  (normalize-username username))]
     (errors/with-db-error-handling :user-deletion-failed
       {:username username}
       "Unable to delete user account. Please try again or contact support."
       @(d/transact conn [[:db/retractEntity user]])
       {:status 200})))
+
+(def min-password-length
+  "Minimum length accepted for a new password (change-password endpoint)."
+  6)
+
+(defn change-password
+  "POST /api/account/change-password — protected by check-auth (any
+   authenticated user changes their OWN password).
+
+   Body (JSON via :json-params or Transit via :transit-params):
+     {:current-password \"...\" :new-password \"...\"}
+
+   - 404 if the authenticated user no longer exists in Datomic
+   - 401 {:error :wrong-current-password} if the current password does not
+     match :orcpub.user/password (buddy.hashers/check, 100% case-sensitive,
+     same trim as login)
+   - 400 {:error :password-too-short} if the new password is blank or shorter
+     than `min-password-length`
+   - 200 {:ok true :username <canonical>} after transacting the new hash"
+  [{:keys [db conn identity json-params transit-params] :as request}]
+  (let [params (or transit-params json-params)
+        current-password (:current-password params)
+        new-password (:new-password params)
+        username (:user identity)
+        user (find-user-by-username db username)]
+    (cond
+      (nil? user)
+      {:status 404
+       :body {:error :user-not-found
+              :message "User not found"}}
+
+      (or (s/blank? current-password)
+          (not (try (hashers/check (s/trim current-password)
+                                   (:orcpub.user/password user))
+                    (catch Exception _ false))))
+      {:status 401
+       :body {:error :wrong-current-password
+              :message "La contraseña actual no es correcta / Current password is incorrect"}}
+
+      (or (s/blank? new-password)
+          (< (count (s/trim new-password)) min-password-length))
+      {:status 400
+       :body {:error :password-too-short
+              :message (str "La nueva contraseña debe tener al menos "
+                            min-password-length
+                            " caracteres / New password must be at least "
+                            min-password-length " characters long")}}
+
+      :else
+      (do
+        @(d/transact conn [{:db/id (:db/id user)
+                            :orcpub.user/password (hashers/encrypt (s/trim new-password))}])
+        {:status 200
+         :body {:ok true
+                :username (:orcpub.user/username user)}}))))
 
 (defn rate-limit-remaining-secs
   "Seconds until the user can act again. In the 0–1 min zone (email in transit)
@@ -1376,7 +1912,8 @@
    [route-map/verify-failed-route]
    [route-map/verify-success-route]
    [route-map/unsubscribe-success-route]
-   [route-map/dnd-e5-orcacle-page-route]])
+   [route-map/dnd-e5-orcacle-page-route]
+   [route-map/campaigns-page-route]])
 
 (defn character-page [{:keys [db conn identity headers scheme uri] {:keys [id]} :path-params :as request}]
   (let [host (headers "host")
@@ -1416,6 +1953,689 @@
 (defn health-check [_]
   {:status 200 :body "OK"})
 
+(def campaign-pull-pattern
+  "Attributes returned for a campaign in API responses."
+  [:db/id
+   :orcpub.campaign/id
+   :orcpub.campaign/name
+   :orcpub.campaign/description
+   :orcpub.campaign/dm
+   :orcpub.campaign/players
+   :orcpub.campaign/created])
+
+(defn campaign->json
+  "Serialize a pulled campaign entity to a JSON-friendly map."
+  [campaign]
+  {:id (str (:orcpub.campaign/id campaign))
+   :name (:orcpub.campaign/name campaign)
+   :description (:orcpub.campaign/description campaign)
+   :dm (:orcpub.campaign/dm campaign)
+   :players (vec (sort (:orcpub.campaign/players campaign)))
+   :created (some-> (:orcpub.campaign/created campaign) str)})
+
+(def campaign-by-uuid-query
+  '[:find (pull ?e pattern) .
+    :in $ ?cid pattern
+    :where [?e :orcpub.campaign/id ?cid]])
+
+(defn find-campaign-by-uuid
+  "Returns the pulled campaign for UUID `cid`, or nil if none exists."
+  [db cid]
+  (d/q campaign-by-uuid-query db cid campaign-pull-pattern))
+
+(defn create-campaign
+  "POST /api/campaigns — protected by check-auth + require-role-dm.
+   Persists a real campaign in Datomic, owned by the authenticated DM
+   (username from the JWT identity). Returns 201 with the created object,
+   or 400 when :name is missing/blank."
+  [{:keys [json-params conn identity] :as request}]
+  (let [name (some-> (:name json-params) str s/trim)
+        description (some-> (:description json-params) str)
+        username (:user identity)]
+    (if (s/blank? name)
+      {:status 400
+       :body {:error "El campo 'name' es obligatorio y no puede estar vacío"}}
+      (let [id (java.util.UUID/randomUUID)
+            now (java.util.Date.)
+            tx-data {:orcpub.campaign/id id
+                     :orcpub.campaign/name name
+                     :orcpub.campaign/description (or description "")
+                     :orcpub.campaign/dm username
+                     :orcpub.campaign/created now}]
+        @(d/transact conn [tx-data])
+        {:status 201
+         :body (campaign->json (merge tx-data {:db/id nil}))}))))
+
+(def campaign-character-pull-pattern
+  "Pull pattern for the fichas linked to a campaign (id, name, player, race,
+  class, level + resumen de combate: PG y características). player/dm/campaign-id
+  live in the ::se/values component."
+  [:db/id
+   :orcpub.entity.strict/owner
+   {::se/summary [::char5e/character-name
+                  ::char5e/race-name
+                  {::char5e/classes [::char5e/class-name ::char5e/level
+                                     ::char5e/subclass-name]}]}
+   {::se/values [:orcpub.character/player
+                 :orcpub.character/dm
+                 :orcpub.character/campaign-id
+                 ::char5e/current-hit-points
+                 ::char5e/str
+                 ::char5e/dex
+                 ::char5e/con
+                 ::char5e/int
+                 ::char5e/wis
+                 ::char5e/cha]}])
+
+(defn campaign-characters
+  "All character fichas linked to the campaign with UUID string `cid`,
+  serialized as {:id :name :player :race :class :level :hit-points :abilities}.
+  Every map always carries a non-nil :id (from :db/id) so the client can
+  bidi/path-for it without throwing."
+  [db cid]
+  (let [chars (d/q '[:find [(pull ?c pattern) ...]
+                     :in $ ?cid pattern
+                     :where
+                     [?c ::se/values ?v]
+                     [?v :orcpub.character/campaign-id ?cid]]
+                   db
+                   cid
+                   campaign-character-pull-pattern)]
+    (mapv (fn [c]
+            (let [summary (::se/summary c)
+                  values (::se/values c)
+                  classes (::char5e/classes summary)
+                  levels (keep ::char5e/level classes)]
+              {:id (:db/id c)
+               :owner (:orcpub.entity.strict/owner c)
+               :name (or (::char5e/character-name summary)
+                         (get values ::char5e/character-name))
+               :player (get values :orcpub.character/player)
+               :dm (get values :orcpub.character/dm)
+               :race (or (::char5e/race-name summary)
+                         (get values ::char5e/race-name))
+               :class (some->> classes (map ::char5e/class-name) seq (s/join " / "))
+               :subclass (some->> classes (keep ::char5e/subclass-name) seq (s/join " / "))
+               :level (when (seq levels) (apply + levels))
+               :hit-points (get values ::char5e/current-hit-points)
+               :abilities {:str (get values ::char5e/str)
+                           :dex (get values ::char5e/dex)
+                           :con (get values ::char5e/con)
+                           :int (get values ::char5e/int)
+                           :wis (get values ::char5e/wis)
+                           :cha (get values ::char5e/cha)}}))
+          chars)))
+
+(defn- own-ficha?
+  "true si la ficha pertenece al usuario: :player o :owner coincide con su
+   username canonico (comparacion case-insensitive via normalize-username)."
+  [canonical-username ch]
+  (let [u (normalize-username canonical-username)]
+    (and (seq u)
+         (boolean (some #(= u (normalize-username %))
+                        [(:player ch) (:owner ch)])))))
+
+(defn visible-campaign-characters
+  "Fichas de la campaña visibles para el usuario autenticado (PRIVACIDAD):
+   - Rol DM/Admin: TODAS las fichas de la campaña (comportamiento del DM).
+   - Jugador miembro de la campaña: SOLO sus fichas propias (:player/:owner
+     == su username canonico, case-insensitive). Nunca se exponen en el JSON
+     fichas de otros compañeros (GET /dnd/5e/characters/:id sigue en 403).
+   - Usuario que no es miembro ni DM propietario: []."
+  [db campaign user role identity-username]
+  (let [cid (str (:orcpub.campaign/id campaign))
+        canon (or (:orcpub.user/username user) identity-username)
+        ncanon (normalize-username canon)
+        member? (contains? (set (map normalize-username (:orcpub.campaign/players campaign)))
+                           ncanon)
+        owner-dm? (= (normalize-username (:orcpub.campaign/dm campaign)) ncanon)
+        dm-role? (contains? #{"DM" "Admin"} role)]
+    (cond
+      (not (or (and dm-role? owner-dm?) member?)) []
+      dm-role? (campaign-characters db cid)
+      :else (filterv #(own-ficha? canon %) (campaign-characters db cid)))))
+
+(defn list-campaigns
+  "GET /api/campaigns — protected by check-auth.
+   Returns 200 with the JSON list of all campaigns in Datomic. Cada campaña
+   incluye :characters con SOLO las fichas visibles para el usuario (ver
+   visible-campaign-characters)."
+  [{:keys [db identity] :as request}]
+  (let [username (:user identity)
+        user (find-user-by-username db username)
+        role (or (:orcpub.user/role user) (get-in identity [:identity :role]))
+        campaigns (d/q '[:find [(pull ?e pattern) ...]
+                         :in $ pattern
+                         :where [?e :orcpub.campaign/id _]]
+                       db
+                       campaign-pull-pattern)]
+    {:status 200
+     :body (mapv (fn [campaign]
+                   (assoc (campaign->json campaign)
+                          :characters (visible-campaign-characters
+                                       db campaign user role username)))
+                 campaigns)}))
+
+(defn get-campaign
+  "GET /api/campaigns/:id — protected by check-auth.
+   Devuelve la campaña con :characters filtradas por privacidad: DM (rol)
+   ve todas; Jugador miembro solo las suyas; no miembro ve [].
+   404 si la campaña no existe."
+  [{:keys [db identity] {:keys [id]} :path-params}]
+  (let [uuid (try (java.util.UUID/fromString (str id))
+                  (catch Exception _ nil))
+        campaign (when uuid (find-campaign-by-uuid db uuid))
+        username (:user identity)
+        user (find-user-by-username db username)
+        role (or (:orcpub.user/role user) (get-in identity [:identity :role]))]
+    (if (nil? campaign)
+      {:status 404
+       :body {:error "Campaña no encontrada"}}
+      {:status 200
+       :body (assoc (campaign->json campaign)
+                    :characters (visible-campaign-characters
+                                 db campaign user role username))})))
+
+(defn delete-campaign
+  "DELETE /api/campaigns/:id — protected by check-auth + require-role-dm.
+   :id is the campaign UUID (string). 404 if it does not exist, 403 if it
+   belongs to another DM, otherwise retracts the entity (:db/retractEntity)
+   and returns 200."
+  [{:keys [db conn identity] {:keys [id]} :path-params :as request}]
+  (let [uuid (try (java.util.UUID/fromString (str id))
+                  (catch Exception _ nil))
+        campaign (when uuid (find-campaign-by-uuid db uuid))
+        username (:user identity)]
+    (cond
+      (nil? campaign)
+      {:status 404
+       :body {:error "Campaña no encontrada"}}
+
+      (not= (:orcpub.campaign/dm campaign) username)
+      {:status 403
+       :body {:error "No eres el DM propietario de esta campaña"}}
+
+      :else
+      (do @(d/transact conn [[:db/retractEntity (:db/id campaign)]])
+          {:status 200
+           :body {:message "Campaña eliminada"
+                  :id (str (:orcpub.campaign/id campaign))}}))))
+
+(defn- campaign-request-context
+  "Shared lookup for the /api/campaigns/:id/... endpoints: parses the :id
+   path param as a UUID and pulls the campaign. Returns [campaign uuid]."
+  [{:keys [db] {:keys [id]} :path-params}]
+  (let [uuid (try (java.util.UUID/fromString (str id))
+                  (catch Exception _ nil))]
+    [(when uuid (find-campaign-by-uuid db uuid)) uuid]))
+
+(defn add-campaign-player
+  "POST /api/campaigns/:id/players — protected by check-auth + require-role-dm.
+   Body: {\"username\": \"...\"}. 404 if the campaign does not exist, 403 if the
+   authenticated user is not the DM owner of the campaign, 400 if :username is
+   blank, 404 if no user with that username exists in Datomic (username-query).
+   Otherwise adds the username to :orcpub.campaign/players and returns 200
+   with the updated campaign."
+  [{:keys [db conn identity json-params] :as request}]
+  (let [[campaign uuid] (campaign-request-context request)
+        username (:user identity)
+        player (some-> (:username json-params) str s/trim)
+        ;; Lookup case-insensitive: resuelve la entidad canonica del jugador.
+        player-eid (when-not (s/blank? player)
+                     (ffirst (d/q username-query db (normalize-username player))))
+        player-canon (when player-eid
+                       (:orcpub.user/username (d/entity db player-eid)))]
+    (cond
+      (nil? campaign)
+      {:status 404
+       :body {:error "Campaña no encontrada"}}
+
+      (not= (:orcpub.campaign/dm campaign) username)
+      {:status 403
+       :body {:error "No eres el DM propietario de esta campaña"}}
+
+      (s/blank? player)
+      {:status 400
+       :body {:error "El campo 'username' es obligatorio y no puede estar vacío"}}
+
+      (nil? player-eid)
+      {:status 404
+       :body {:error "Usuario no encontrado"}}
+
+      :else
+      ;; Se guarda SIEMPRE el username canonico almacenado en BD.
+      (do @(d/transact conn [[:db/add (:db/id campaign) :orcpub.campaign/players player-canon]])
+          {:status 200
+           :body (campaign->json (find-campaign-by-uuid (d/db conn) uuid))}))))
+
+(defn remove-campaign-player
+  "DELETE /api/campaigns/:id/players/:username — protected by check-auth +
+   require-role-dm. 404 if the campaign does not exist, 403 if the
+   authenticated user is not the DM owner of the campaign. Otherwise retracts
+   [:db/retract entity-id :orcpub.campaign/players username] and returns 200
+   with the updated campaign."
+  [{:keys [conn identity] :as request}]
+  (let [[campaign uuid] (campaign-request-context request)
+        caller (:user identity)
+        player (str (get-in request [:path-params :username]))]
+    (cond
+      (nil? campaign)
+      {:status 404
+       :body {:error "Campaña no encontrada"}}
+
+      (not= (:orcpub.campaign/dm campaign) caller)
+      {:status 403
+       :body {:error "No eres el DM propietario de esta campaña"}}
+
+      :else
+      (do @(d/transact conn [[:db/retract (:db/id campaign) :orcpub.campaign/players player]])
+          {:status 200
+           :body (campaign->json (find-campaign-by-uuid (d/db conn) uuid))}))))
+
+(defn- character-values-eid
+  "Entity id of the ::se/values component of character `char-id` (nil if none)."
+  [db char-id]
+  (d/q '[:find ?v . :in $ ?c :where [?c :orcpub.entity.strict/values ?v]] db char-id))
+
+(defn- campaign-character-context
+  "Shared lookup for /api/campaigns/:id/characters/:character-id: parses both
+  path params. Returns [campaign uuid char-id]."
+  [{:keys [db] {:keys [id character-id]} :path-params}]
+  (let [uuid (try (java.util.UUID/fromString (str id)) (catch Exception _ nil))
+        cid (try (Long/parseLong (str character-id)) (catch Exception _ nil))]
+    [(when uuid (find-campaign-by-uuid db uuid)) uuid cid]))
+
+(defn link-campaign-character
+  "PUT /api/campaigns/:id/characters/:character-id — check-auth + require-role-dm.
+  Body (JSON): {\"player\": \"<username>\"} (optional; must exist). Links the
+  character to the campaign by setting :orcpub.character/campaign-id in its
+  ::se/values component, plus :orcpub.character/dm (the caller) and
+  :orcpub.character/player. 404 campaign/character not found, 403 when the
+  caller is not the DM owner of the campaign or the ficha is not accessible
+  to him, 400 invalid player. Returns 200 with the campaign's refreshed
+  fichas list."
+  [{:keys [db conn identity json-params] :as request}]
+  (let [[campaign uuid char-id] (campaign-character-context request)
+        caller (:user identity)
+        player (some-> (:player json-params) str s/trim)
+        ;; Lookup case-insensitive: resuelve la entidad canonica del jugador.
+        player-eid (when-not (s/blank? player)
+                     (ffirst (d/q username-query db (normalize-username player))))
+        player-canon (when player-eid
+                       (:orcpub.user/username (d/entity db player-eid)))]
+    (cond
+      (nil? campaign)
+      {:status 404 :body {:error "Campaña no encontrada"}}
+
+      (nil? char-id)
+      {:status 400 :body {:error "ID de ficha inválido"}}
+
+      (not= (:orcpub.campaign/dm campaign) caller)
+      {:status 403 :body {:error "No eres el DM propietario de esta campaña"}}
+
+      (not (d/q '[:find ?c . :in $ ?c :where [?c :orcpub.entity.strict/type :character]] db char-id))
+      {:status 404 :body {:error "Ficha no encontrada"}}
+
+      (not (character-access? db caller char-id))
+      {:status 403 :body {:error "No tienes acceso a esta ficha"}}
+
+      (and (not (s/blank? player)) (nil? player-eid))
+      {:status 400 :body {:error (str "Jugador no encontrado: " player)}}
+
+      :else
+      (let [_ (when-not (character-values-eid db char-id)
+                @(d/transact conn [{:db/id char-id
+                                    :orcpub.entity.strict/values {}}]))
+            values-eid (character-values-eid (d/db conn) char-id)
+            tx (cond-> [[:db/add values-eid :orcpub.character/campaign-id (str uuid)]
+                        [:db/add values-eid :orcpub.character/dm caller]]
+                       (not (s/blank? player)) (conj [:db/add values-eid :orcpub.character/player player-canon]))]
+        @(d/transact conn tx)
+        {:status 200
+         :body {:campaign-id (str uuid)
+                :character-id char-id
+                :characters (campaign-characters (d/db conn) (str uuid))}}))))
+
+(defn unlink-campaign-character
+  "DELETE /api/campaigns/:id/characters/:character-id — check-auth +
+  require-role-dm. Unlinks the ficha from the campaign (retracts
+  :orcpub.character/campaign-id from its ::se/values). Same 404/403 rules
+  as link-campaign-character. Returns 200 with the refreshed fichas list."
+  [{:keys [db conn identity] :as request}]
+  (let [[campaign uuid char-id] (campaign-character-context request)
+        caller (:user identity)]
+    (cond
+      (nil? campaign)
+      {:status 404 :body {:error "Campaña no encontrada"}}
+
+      (nil? char-id)
+      {:status 400 :body {:error "ID de ficha inválido"}}
+
+      (not= (:orcpub.campaign/dm campaign) caller)
+      {:status 403 :body {:error "No eres el DM propietario de esta campaña"}}
+
+      (not (character-access? db caller char-id))
+      {:status 403 :body {:error "No tienes acceso a esta ficha"}}
+
+      :else
+      (do (when-let [values-eid (character-values-eid db char-id)]
+            @(d/transact conn [[:db/retract values-eid :orcpub.character/campaign-id (str uuid)]]))
+          {:status 200
+           :body {:campaign-id (str uuid)
+                  :character-id char-id
+                  :characters (campaign-characters (d/db conn) (str uuid))}}))))
+
+
+;; ─── Global Homebrew (.orcbrew) content — server-wide, persisted in Datomic ───
+;;
+;; GET  /api/homebrew — check-auth (DM + Jugador). Returns the whole shared
+;;   homebrew library. Content negotiation: when the request Accept header
+;;   includes "application/edn" the raw stored EDN string is returned with
+;;   Content-Type application/edn (used by the ClojureScript frontend so
+;;   keywords survive the round trip); otherwise a JSON object is returned
+;;   ({} when nothing has been stored yet).
+;;
+;; PUT  /api/homebrew — check-auth + require-role-dm (403 for Jugador).
+;;   Body may be Transit (application/transit+json, used by the frontend) or
+;;   JSON (application/json, used by API clients/tests). The parsed map
+;;   replaces the stored library and is persisted as an EDN string under
+;;   :orcpub.homebrew/key "global-content". Returns 200 with the freshly
+;;   stored content (same negotiation as GET).
+
+(defn- pr-str-full
+  "pr-str with *print-length*/*print-level* unbound. The stored homebrew EDN
+   must be COMPLETE: this runtime has *print-length* bound to 50, so a plain
+   pr-str would silently elide any map with more than 50 entries as '...',
+   storing corrupt EDN that later reads back as {}."
+  [x]
+  (binding [*print-length* nil *print-level* nil]
+    (pr-str x)))
+
+(defn- homebrew-accept-transit?
+  "True when the request Accept header asks for transit."
+  [request]
+  (s/includes? (str (get-in request [:headers "accept"])) "transit"))
+
+(def ^:private homebrew-marker-keys
+  "Keys left behind in global-content when a client stored an http-safe
+  decode-error marker instead of real plugins. Stripped on read and write,
+  in both keyword and string form (JSON bodies arrive as string keys)."
+  #{:decode-error :error :raw
+    "decode-error" "error" "raw"
+    :orcpub.dnd.e5.http-safe/decode-error
+    :orcpub.dnd.e5.http-safe/error
+    :orcpub.dnd.e5.http-safe/raw
+    "orcpub.dnd.e5.http-safe/decode-error"
+    "orcpub.dnd.e5.http-safe/error"
+    "orcpub.dnd.e5.http-safe/raw"})
+
+(defn clean-homebrew-data
+  "Recursively remove decode-error marker keys from stored homebrew data."
+  [x]
+  (cond
+    (map? x) (into {}
+                   (comp
+                    (remove (fn [[k _]] (contains? homebrew-marker-keys k)))
+                    (map (fn [[k v]] [k (clean-homebrew-data v)])))
+                   x)
+    (sequential? x) (mapv clean-homebrew-data x)
+    (set? x) (into #{} (map clean-homebrew-data) x)
+    :else x))
+
+(defn- parse-homebrew-data
+  "Parse the stored EDN string into a data structure ({} when empty/unreadable)."
+  [data]
+  (if (and data (not (s/blank? data)))
+    (try (let [v (edn/read-string data)]
+           (if (map? v) v {}))
+         (catch Exception e
+           (println "WARNING: unreadable homebrew data in DB:" (.getMessage e))
+           {}))
+    {}))
+
+(defn- transit-json-response
+  "Serialize `data` as application/transit+json (keywords survive the round
+  trip, exactly like the rest of the API consumed with :transit-params)."
+  [data]
+  (let [out (java.io.ByteArrayOutputStream.)
+        writer (transit/writer out :json)]
+    (transit/write writer data)
+    {:status 200
+     :headers {"Content-Type" "application/transit+json"}
+     :body (.toString out "UTF-8")}))
+
+(defn get-homebrew
+  "GET /api/homebrew — protected by check-auth. Returns the homebrew library
+   VISIBLE to the caller: global-content (all-content + ficheros homebrew/)
+   fusionado con el override personal del usuario (\"user:<username>\") via
+   merge-with merge — el override del usuario gana en conflictos, pero
+   global-content nunca se corrompe. application/transit+json when the Accept
+   header includes \"transit\", JSON otherwise (never raw EDN, which the HTTP
+   client cannot decode). Contaminated global-content (decode-error markers)
+   is cleaned and re-persisted automatically on read."
+  [{:keys [db conn identity] :as request}]
+  (let [username (:user identity)
+        entry (schema/find-global-homebrew db)
+        user-entry (schema/find-homebrew-by-key db (schema/user-homebrew-key username))
+        parsed (parse-homebrew-data (:orcpub.homebrew/data entry))
+        user-parsed (parse-homebrew-data (:orcpub.homebrew/data user-entry))
+        merged (merge-with merge parsed user-parsed)
+        cleaned (clean-homebrew-data merged)]
+    (when (and conn entry (not= cleaned parsed))
+      (try
+        @(d/transact conn [{:db/id (:db/id entry)
+                            :orcpub.homebrew/data (pr-str-full (clean-homebrew-data parsed))
+                            :orcpub.homebrew/updated-at (java.util.Date.)}])
+        (println "Cleaned contaminated global homebrew content (decode-error markers removed)")
+        (catch Exception e
+          (println "WARNING: could not persist cleaned homebrew data:" (.getMessage e)))))
+    (if (homebrew-accept-transit? request)
+      (transit-json-response cleaned)
+      {:status 200
+       :body cleaned})))
+
+(defn- json-key->str
+  "The JSON body parser coerces keys to keywords; recover the original JSON
+   string key (\"ns/name\" when the keyword has a namespace, else the name)."
+  [k]
+  (if (keyword? k)
+    (if-let [ns (namespace k)]
+      (str ns "/" (name k))
+      (name k))
+    k))
+
+(defn- denormalize-json-keys
+  "Recursively turn keyword map keys (from the JSON body parser) back into
+   their original string form, so storing + reading the EDN round-trips the
+   JSON payload exactly."
+  [x]
+  (cond
+    (map? x) (into {} (map (fn [[k v]] [(json-key->str k) (denormalize-json-keys v)])) x)
+    (sequential? x) (mapv denormalize-json-keys x)
+    (set? x) (into #{} (map denormalize-json-keys) x)
+    :else x))
+
+(defn put-homebrew
+  "PUT /api/homebrew — protected by check-auth (cualquier usuario autenticado).
+   Accepts a Transit or JSON map and stores it as the caller's PERSONAL homebrew
+   library under :orcpub.homebrew/key \"user:<username>\" in Datomic Pro — an
+   override/versión personalizada that never corrupts the shared
+   global-content (all-content). GET /api/homebrew merges global + user, so
+   creaciones/ediciones/borrados de Monstruos, Conjuros, Dotes, etc. hechas
+   desde la web sobreviven a F5, limpieza de localStorage y cambio de
+   dispositivo. Returns 200 with the resulting merged library (same
+   negotiation as GET), 400 if the body is not a map."
+  [{:keys [db conn identity json-params transit-params] :as request}]
+  (let [data (clean-homebrew-data (or transit-params (some-> json-params denormalize-json-keys)))
+        username (:user identity)
+        hb-key (schema/user-homebrew-key username)]
+    (if-not (map? data)
+      {:status 400
+       :body {:error "Se esperaba un mapa (JSON o Transit) con el contenido homebrew"}}
+      (let [existing (schema/find-homebrew-by-key db hb-key)
+            tx [(cond-> {:orcpub.homebrew/data (pr-str-full data)
+                         :orcpub.homebrew/updated-at (java.util.Date.)
+                         :orcpub.homebrew/updated-by username
+                         :orcpub.homebrew/owner username
+                         :orcpub.homebrew/key hb-key}
+                  (some? existing) (assoc :db/id (:db/id existing)))]]
+        @(d/transact conn tx)
+        (get-homebrew {:db (d/db conn)
+                       :conn conn
+                       :identity identity
+                       :headers (:headers request)})))))
+
+(defn reload-homebrew-dir
+  "POST /api/homebrew/reload-dir — protected by check-auth + require-role-dm.
+   Re-reads every *.orcbrew file from the homebrew/ folder (HOMEBREW_DIR env
+   var overrides the path) and merges it (merge-with merge) into the stored
+   global homebrew library in Datomic Pro — web-uploaded content (PUT
+   /api/homebrew) is NEVER deleted. Returns 200 with
+   {:ok true :dir ... :files n :sources m :changed? bool :homebrew <library>}
+   (Transit when the Accept header includes \"transit\")."
+  [{:keys [conn] :as request}]
+  (let [result (schema/sync-homebrew-dir! conn)
+        entry (schema/find-global-homebrew (d/db conn))
+        cleaned (clean-homebrew-data (parse-homebrew-data (:orcpub.homebrew/data entry)))
+        resp {:ok true
+              :dir (:dir result)
+              :files (:files result)
+              :sources (:sources result)
+              :changed? (:changed? result)
+              :homebrew cleaned}]
+    (if (homebrew-accept-transit? request)
+      (transit-json-response resp)
+      {:status 200
+       :body resp})))
+
+;; ─── Encuentros persistidos por usuario (Encounter Builder) ────────────────
+;; GET    /dnd/5e/encounters        lista los encuentros del usuario (check-auth)
+;; POST   /dnd/5e/encounters        crea (upsert por :key) un encuentro
+;; PUT    /dnd/5e/encounters/:id    actualiza nombre/data del encuentro propio
+;; DELETE /dnd/5e/encounters/:id    borra el encuentro propio
+;; El body llega como :transit-params (application/transit+json) y las
+;; respuestas son transit+json gracias a transit-response-interceptor
+;; (rutas ^/dnd/5e), así que las keywords de la estructura del encuentro
+;; sobreviven el round-trip. :data se guarda como EDN string y se devuelve
+;; parseado para que el frontend reciba keywords nativas.
+
+(defn- parse-encounter-data
+  "Parsea el EDN almacenado en :orcpub.encounter/data (con :default para
+   reader tags desconocidos). Devuelve nil si está vacío."
+  [data]
+  (if (and data (not (s/blank? data)))
+    (try (edn/read-string {:default (fn [_tag v] v)} data)
+         (catch Exception e
+           (println "WARNING: unreadable encounter data:" (.getMessage e))
+           nil))
+    nil))
+
+(defn- encounter-out [e]
+  {:db/id (:db/id e)
+   :key (:orcpub.encounter/key e)
+   :name (:orcpub.encounter/name e)
+   :updated-at (:orcpub.encounter/updated-at e)
+   :data (parse-encounter-data (:orcpub.encounter/data e))})
+
+(defn- encounter-key-str [k]
+  (cond
+    (keyword? k) (name k)
+    (string? k) k
+    :else (str k)))
+
+(defn list-encounters
+  "GET /dnd/5e/encounters — lista los encuentros del usuario autenticado."
+  [{:keys [db identity]}]
+  (let [username (:user identity)
+        es (d/q '[:find [(pull ?e [*]) ...]
+                  :in $ ?u
+                  :where [?e :orcpub.encounter/owner ?u]]
+                db username)]
+    {:status 200
+     :body (mapv encounter-out es)}))
+
+(defn- find-encounter-by-key [db owner key-str]
+  (d/q '[:find (pull ?e [*]) .
+         :in $ ?u ?k
+         :where
+         [?e :orcpub.encounter/owner ?u]
+         [?e :orcpub.encounter/key ?k]]
+       db owner key-str))
+
+(defn- encounter-owned-by? [db username id]
+  (= username (d/q '[:find ?o . :in $ ?id :where [?id :orcpub.encounter/owner ?o]] db id)))
+
+(defn- encounter-exists? [db id]
+  ;; OJO: (d/pull db '[:db/id] id) NO vale para detectar borrado (:db/id nunca
+  ;; se retracta); se comprueba via el atributo :owner.
+  (some? (d/q '[:find ?o . :in $ ?id :where [?id :orcpub.encounter/owner ?o]] db id)))
+
+(defn create-encounter
+  "POST /dnd/5e/encounters — crea un encuentro del usuario (upsert por :key:
+   si ya existe un encuentro con esa key para el owner, se actualiza).
+   Body (:transit-params): {:key <kw|string> :name <string> :data <map>}.
+   Devuelve 200 con la entidad creada/actualizada, 400 si falta :data o :key."
+  [{:keys [db conn identity transit-params json-params] :as request}]
+  (let [username (:user identity)
+        {:keys [key name data]} (or transit-params json-params)
+        key-str (some-> key encounter-key-str not-empty)]
+    (cond
+      (or (nil? key-str) (not (map? data)))
+      {:status 400
+       :body {:error "Se esperaba :transit-params con :key (no vacío) y :data (mapa)"}}
+      :else
+      (let [existing (find-encounter-by-key db username key-str)
+            tx [(cond-> {:orcpub.encounter/owner username
+                         :orcpub.encounter/key key-str
+                         :orcpub.encounter/name (str (or name key-str))
+                         :orcpub.encounter/data (pr-str-full data)
+                         :orcpub.encounter/updated-at (java.util.Date.)}
+                  (some? existing) (assoc :db/id (:db/id existing))
+                  (nil? existing) (assoc :db/id "new-encounter"))]
+            res @(d/transact conn tx)
+            id (or (:db/id existing) (get-in res [:tempids "new-encounter"]))
+            entity (d/pull (d/db conn) '[*] id)]
+        {:status 200
+         :body (encounter-out entity)}))))
+
+(defn update-encounter
+  "PUT /dnd/5e/encounters/:id — actualiza :name/:data (y opcionalmente :key)
+   del encuentro propio. 404 si no existe, 401 si es de otro usuario."
+  [{:keys [db conn identity transit-params json-params] :as request}]
+  (let [username (:user identity)
+        id (get-in request [:path-params :id])]
+    (cond
+      (not (encounter-exists? db id))
+      {:status 404 :body {:error "Encuentro no encontrado"}}
+      (not (encounter-owned-by? db username id))
+      {:status 401 :body {:error "No es tu encuentro"}}
+      :else
+      (let [{:keys [key name data]} (or transit-params json-params)
+            entity (d/pull db '[*] id)
+            tx [(cond-> {:db/id id
+                         :orcpub.encounter/updated-at (java.util.Date.)}
+                  (some? key) (assoc :orcpub.encounter/key (encounter-key-str key))
+                  (some? name) (assoc :orcpub.encounter/name (str name))
+                  (map? data) (assoc :orcpub.encounter/data (pr-str-full data)))]]
+        @(d/transact conn tx)
+        {:status 200
+         :body (encounter-out (d/pull (d/db conn) '[*] id))}))))
+
+(defn delete-encounter
+  "DELETE /dnd/5e/encounters/:id — borra el encuentro propio.
+   404 si no existe, 401 si es de otro usuario, 200 {:deleted <id>}."
+  [{:keys [db conn identity] :as request}]
+  (let [username (:user identity)
+        id (get-in request [:path-params :id])]
+    (cond
+      (not (encounter-exists? db id))
+      {:status 404 :body {:error "Encuentro no encontrado"}}
+      (not (encounter-owned-by? db username id))
+      {:status 401 :body {:error "No es tu encuentro"}}
+      :else
+      (do @(d/transact conn [[:db/retractEntity id]])
+          {:status 200 :body {:deleted id}}))))
+
 (def index-page-routes
   (mapv
    (fn [[route & args]]
@@ -1447,14 +2667,51 @@
 
 (def webjars-root "META-INF/resources/webjars/")
 
+(defn- webjar-content-type
+  "MIME type for a webjar asset path, by extension."
+  [path]
+  (case (s/lower-case (last (s/split path #"\.")))
+    "css" "text/css"
+    "js" "text/javascript"
+    "woff2" "font/woff2"
+    "woff" "font/woff"
+    "ttf" "font/ttf"
+    "eot" "application/vnd.ms-fontobject"
+    "svg" "image/svg+xml"
+    "png" "image/png"
+    "jpg" "image/jpeg"
+    "gif" "image/gif"
+    "ico" "image/x-icon"
+    "map" "application/json"
+    "application/octet-stream"))
+
 (defn get-webjar
-  "Get a resource containd within a webjar.
-   Expects route to be /assets/*"
+  "Get a resource contained within a webjar.
+   Expects route to be /assets/*
+
+   NOTE: returns an InputStream body (not a java.net.URL) — Pedestal's Jetty
+   does not write URL bodies, which made every webjar asset come back as an
+   empty 200 (invisible FontAwesome icons). The explicit class loader guards
+   against threads whose context class loader cannot see app classpath jars."
   [request]
   (let [path (subs (codec/url-decode (req/path-info request)) 1)
-        new-path (s/replace-first path #"^assets/" webjars-root)]
-    (-> (ring-resp/resource-response new-path)
-        (head/head-response request))))
+        new-path (s/replace-first path #"^assets/" webjars-root)
+        res (or (io/resource new-path)
+                (.getResource (.getClassLoader clojure.lang.RT) new-path))]
+    (if res
+      (-> {:status 200
+           :headers {"Content-Type" (webjar-content-type new-path)}
+           :body (.openStream ^java.net.URL res)}
+          (head/head-response request))
+      {:status 404 :body "Not found"})))
+
+(defn get-asset
+  "Serve /assets/* — first from resources/public/assets (plain classpath
+   directory, the same mechanism that serves /css/* and /js/*), falling back
+   to the webjar lookup."
+  [{:keys [uri] :as request}]
+  (or (ring-resource/resource-request request "public")
+      (get-webjar request)))
 
 (def routes
   (concat
@@ -1463,7 +2720,7 @@
        ^:interceptors [(body-params/body-params) service-error-handler]
        ["/js/*" {:get `get-js}]
        ["/css/*" {:get `get-css}]
-       ["/assets/*" {:get `get-webjar}]
+       ["/assets/*" {:get `get-asset}]
        ["/image/*" {:get `get-image}]
        ["/favicon/*" {:get `get-favicon}]
        [(route-map/path-for route-map/register-route)
@@ -1497,8 +2754,12 @@
         {:post `report-character-problem}]
        [(route-map/path-for route-map/dnd-e5-char-route :id ":id") ^:interceptors [check-auth]
         {:delete `delete-character}]
-       [(route-map/path-for route-map/dnd-e5-char-route :id ":id")
-        {:get `get-character}]
+       [(route-map/path-for route-map/dnd-e5-char-route :id ":id") ^:interceptors [check-auth]
+        {:get `get-character
+         ;; PUT sobre la ficha = guardado (equivalente al POST con :db/id);
+         ;; put-character aplica el RBAC (403 si no es owner/player/dm y
+         ;; blindaje de :dm/:campaign-id/:player para Jugadores).
+         :put `put-character}]
 
        [(route-map/path-for route-map/dnd-e5-char-page-route :id ":id") ^:interceptors [parse-id]
         {:get `character-page}]
@@ -1552,6 +2813,71 @@
         {:get `check-email}]
        [(route-map/path-for route-map/check-username-route)
         {:get `check-username}]
+       ;; Campaigns (RBAC demo). NOTE: JSON body parsing (body-params) is
+       ;; inherited from the root "/" route — chaining it again here would
+       ;; consume the request body stream twice and break parsing.
+       ;; Effective chain: body-params (root) -> check-auth -> require-role-dm
+       ["/api/campaigns" ^:interceptors [check-auth require-role-dm]
+        {:post `create-campaign}]
+       ["/api/campaigns" ^:interceptors [check-auth]
+        {:get `list-campaigns}]
+       ;; GET :id solo requiere autenticacion: las fichas devueltas ya van
+       ;; filtradas por privacidad (visible-campaign-characters).
+       ["/api/campaigns/:id" ^:interceptors [check-auth]
+        {:get `get-campaign}]
+       ["/api/campaigns/:id" ^:interceptors [check-auth require-role-dm]
+        {:delete `delete-campaign}]
+       ["/api/campaigns/:id/players" ^:interceptors [check-auth require-role-dm]
+        {:post `add-campaign-player}]
+       ["/api/campaigns/:id/players/:username" ^:interceptors [check-auth require-role-dm]
+        {:delete `remove-campaign-player}]
+       ["/api/campaigns/:id/characters/:character-id" ^:interceptors [check-auth require-role-dm]
+        {:put `link-campaign-character
+         :delete `unlink-campaign-character}]
+       ;; Registered users (username + role) — DM only, so a DM can pick the
+       ;; player a character ficha is assigned to.
+       ["/api/users" ^:interceptors [check-auth require-role-dm]
+        {:get `list-users}]
+       ;; DM users only (username + role) — ANY authenticated user (a Jugador
+       ;; needs it for the ficha's DM selector when :dm is unassigned).
+       ;; NOTA: la ruta es "/api/dms" (no "/api/users/dms") porque el router
+       ;; prefix-tree de Pedestal da prioridad al hijo wildcard ":username"
+       ;; sobre el estatico "dms" bajo "/api/users/" y la ruta quedaria
+       ;; ensombrecida (404).
+       ["/api/dms" ^:interceptors [check-auth]
+        {:get `list-dm-users}]
+       ;; Change own password (ANY authenticated user): POST with
+       ;; {:current-password ... :new-password ...} (JSON or Transit).
+       ;; 401 wrong current password, 400 too-short new password, 200 ok.
+       ["/api/account/change-password" ^:interceptors [check-auth]
+        {:post `change-password}]
+       ;; Role management (DM only): PUT /api/users/:username/role with
+       ;; {"role": "DM"|"Jugador"} -> 200 {:username :role}
+       ;; 400 invalid role / last-DM protection, 404 unknown user, 403 non-DM.
+       ["/api/users/:username/role" ^:interceptors [check-auth require-role-dm]
+        {:put `set-user-role}]
+       ;; Global homebrew content (shared .orcbrew library, persisted in Datomic).
+       ;; NOTE: JSON/Transit body parsing (body-params) is inherited from the
+       ;; root "/" route, same as /api/campaigns.
+       ["/api/homebrew" ^:interceptors [check-auth]
+        {:get `get-homebrew}]
+       ;; PUT guarda el override PERSONAL del usuario ("user:<username>"): cualquier
+       ;; usuario autenticado persiste sus creaciones/ediciones/borrados de Monstruos,
+       ;; Conjuros, Dotes, etc. sin corromper global-content (all-content).
+       ["/api/homebrew" ^:interceptors [check-auth]
+        {:put `put-homebrew}]
+       ;; Encuentros del usuario (Encounter Builder) persistidos en Datomic Pro.
+       ;; Respuestas transit+json via transit-response-interceptor (ruta ^/dnd/5e).
+       ["/dnd/5e/encounters" ^:interceptors [check-auth]
+        {:get `list-encounters
+         :post `create-encounter}]
+       ["/dnd/5e/encounters/:id" ^:interceptors [check-auth parse-id]
+        {:put `update-encounter
+         :delete `delete-encounter}]
+       ;; Recarga en caliente de la carpeta homebrew/ (solo DM): fusiona los
+       ;; *.orcbrew del disco con el contenido ya guardado (nunca borra nada).
+       ["/api/homebrew/reload-dir" ^:interceptors [check-auth require-role-dm]
+        {:post `reload-homebrew-dir}]
        ["/health"
         {:get `health-check}]]]])
    expanded-index-routes))

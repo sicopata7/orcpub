@@ -59,7 +59,7 @@
   [db]
   (let [custom-items (get db ::mi/custom-items [])
         expanded (mi/expand-magic-items custom-items)]
-    (concat expanded @sorted-static-items)))
+    (mi/dedup-items (concat expanded @sorted-static-items))))
 
 (defn filter-by-name-xform
   "Returns a transducer that filters items by name matching filter-text."

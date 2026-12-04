@@ -1,497 +1,84 @@
-# Dungeon Master's Vault - Community Edition
-<div align="center">
-    <br>
-    <img src=".github/screenshot.png" alt="DMV" width="300">
-    <br>
-</div>
+# Dungeon Master's Vault (DMV) — Edición Local en Español (ES | EN)
 
-<div align="center">
-    <h4>A D&D 5e Character Sheet Generator</h4>
+> Plataforma **D&D 5e SRD bilingüe (español | inglés)** para crear, gestionar y
+> exportar fichas de personaje, con encuentros, homebrew por usuario y hojas en PDF.
+> Fork de [OrcPub2](https://github.com/larrychristensen/orcpub) con mejoras propias.
 
-Forked from [OrcPub2](https://github.com/larrychristensen/orcpub) (Jan 2019) with ongoing improvements.
-
-![GitHub language count](https://img.shields.io/github/languages/count/orcpub/orcpub) ![GitHub top language](https://img.shields.io/github/languages/top/orcpub/orcpub) ![GitHub contributors](https://img.shields.io/github/contributors/orcpub/orcpub) ![GitHub repo size](https://img.shields.io/github/repo-size/orcpub/orcpub)
-![GitHub last commit (branch)](https://img.shields.io/github/last-commit/orcpub/orcpub/develop)
-
-![GitHub pull requests](https://img.shields.io/github/issues-pr/orcpub/orcpub) ![GitHub closed pull requests](https://img.shields.io/github/issues-pr-closed/orcpub/orcpub)
-
-![GitHub issues](https://img.shields.io/github/issues/orcpub/orcpub) ![GitHub closed issues](https://img.shields.io/github/issues-closed/orcpub/orcpub)
-
-![CI](https://img.shields.io/github/actions/workflow/status/orcpub/orcpub/continuous-integration.yml?branch=develop&label=CI) ![Docker Pulls](https://img.shields.io/docker/pulls/orcpub/orcpub)
-
-[About](#about) | [Quick Start](#quick-start) | [Development](#development) | [Architecture](#architecture) | [Contributing](#contributing) | [FAQ](#faq)
-
-</div>
-
-## About
-
-Dungeon Master's Vault is a full-stack Clojure/ClojureScript web application for generating and managing D&D 5th Edition character sheets. You can host your own instance or contribute to development.
-
-### Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Runtime | Java 21 (OpenJDK) |
-| Backend | Clojure 1.12, Pedestal 0.7, Buddy auth |
-| Frontend | ClojureScript, React 18, Reagent 2.0, re-frame |
-| Database | Datomic Pro (dev transactor) |
-| Build | Leiningen, cljsbuild, figwheel-main |
-| Dev environment | VS Code devcontainer (recommended) |
+- **Backend:** Clojure 1.12 + Pedestal 0.7 + Buddy (JWT/bcrypt) sobre **Datomic Pro** (`datomic:dev://localhost:4336/orcpub`).
+- **Frontend:** ClojureScript + Reagent + re-frame (SPA servida por el propio servidor).
+- **Ejecución local en Windows 100 % oculta:** `.\orcpub start|stop|restart|status|logs` (0 ventanas visibles; ver `.clinerules`).
+- **Acceso remoto:** Tailscale Funnel sobre el puerto del servidor (`.\orcpub remote-start|remote-url`), sin abrir puertos en el router.
 
 ---
 
-## Quick Start
+## Registro de funcionalidades y cambios
 
-### Development (devcontainer)
+- `[01]` Selector bilingüe **ES | EN** en la barra superior (`ES` por defecto) con persistencia en `localStorage` (`orcpub_lang`).
+- `[02]` Traducción completa del **SRD 5e al español oficial**: 319 conjuros con cabeceras/descripciones unificadas, monstruos, razas, clases, subclases, dotes, trasfondos, equipo, características `FUE/DES/CON/INT/SAB/CAR` y las 18 habilidades.
+- `[03]` Exportación de hoja de personaje a **PDF en español e inglés** (`src/cljc/orcpub/pdf_spec.cljc`), manteniendo intactos los campos AcroForm.
+- `[04]` Persistencia en servidor (Datomic Pro) de **Encuentros** y **Homebrew** por usuario (`user:<username>`); `GET /api/homebrew` fusiona `global-content` + override del usuario.
+- `[05]` Serialización **Transit completa** (`application/transit+json`) en Pedestal, preservando los namespaces de las keywords en todo el API.
+- `[06]` Sistema **RBAC granular** (DM vs. Jugador) con protección de `:player` y `:campaign-id` en fichas (los Jugadores no pueden modificarlas por API).
+- `[07]` Asignación condicional de DM y selector exclusivo de DMs (`GET /api/dms`, cualquier usuario autenticado).
+- `[08]` Privacidad de fichas de compañeros y fila única (`Ver` + `Editar`) en Campañas.
+- `[09]` Login y registro con **usuario insensible a mayúsculas** (`case-insensitive`) manteniendo la **contraseña 100 % case-sensitive** (bcrypt vía `buddy.hashers`).
+- `[10]` **Cambio de contraseña integrado en "Mi cuenta"**: `POST /api/account/change-password` (check-auth) con `{:current-password :new-password}`; 401 si la actual no coincide, 400 si la nueva tiene menos de 6 caracteres, 200 al guardar; tarjeta bilingüe en la UI con validación en cliente (coincidencia + longitud), campos que se limpian y confirmación verde al guardar.
+- `[11]` **Deduplicación inteligente** de los catálogos de objetos mágicos, equipo, armas y armaduras (`mi5e/dedup-items` + `entity/selection-options`): por `:key` y por nombre normalizado + categoría/rareza, priorizando la definición completa (SRD), **sin alterar ninguna `:key` persistida** (los mapas de búsqueda conservan todas las claves; las fichas existentes no pierden equipo). Compendio y selectores muestran cada objeto una sola vez en ES y EN.
+- `[12]` Herramientas de **importación y migración desde DMV** (`dev/dmv_import.clj`, `scripts/import-dmv-characters.py`).
+- `[13]` **Ejecución oculta y automatización en Windows**: `orcpub.bat` / `scripts/orcpub-ctl.ps1` (tareas programadas ocultas), `scripts/run-hidden.vbs`, backups diarios (`backup.bat` → `backups/`), Tailscale Funnel gestionado.
+- `[14]` **Suite de certificación E2E automatizada** en `scripts/e2e/` (API + UI con Playwright), p.ej. `scripts/e2e/e2e_account_and_dedup.py` (cambio de contraseña, dedup ES/EN, usuarios, fichas y campaña).
 
-The fastest path. Requires [VS Code](https://code.visualstudio.com/) with [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers), or [GitHub Codespaces](https://github.com/features/codespaces).
+---
+
+## Aviso de contenido SRD (importante)
+
+Este repositorio incluye **exclusivamente contenido SRD** (System Reference Document 5.1):
+el código fuente de `src/cljc/orcpub/dnd/e5/*.cljc` y el overlay
+`resources/public/i18n/translations_es.edn` (solo terminología y entradas SRD).
+
+**No se distribuyen archivos `.orcbrew` ni índices de contenido no-SRD**: están excluidos
+de Git (`.gitignore`) y se conservan solo en el disco local del administrador
+(`homebrew/*.orcbrew`, `resources/public/i18n/all_content_en_names.edn`, `data-pro/`,
+`backups/`, `logs/`, PDFs no-SRD y volcados de personajes).
+
+
+### Guía paso a paso para incorporar tu propio `.orcbrew` bilingüe
+
+1. **Copia el `.orcbrew` original en inglés** a `homebrew/` (p.ej. `homebrew/mi-coleccion.orcbrew`)
+   y extrae el índice de nombres en inglés a `resources/public/i18n/all_content_en_names.edn`
+   (puedes generarlo con `scripts/i18n/build_en_names_index.py`).
+2. **Tradúcelo al español** sin tocar el 100 % de las claves `:key`:
+   ```bash
+   python scripts/i18n/translate_orcbrew_es.py --input homebrew/mi-coleccion.orcbrew \
+       --output homebrew/mi-coleccion-es.orcbrew --en-index resources/public/i18n/all_content_en_names.edn
+   ```
+   (apóyate en el glosario oficial D&D 5e en español o en fuentes de referencia en español).
+3. **Recarga el contenido global** sin reiniciar: `POST /api/homebrew/reload-dir` como DM
+   (o reinicia con `.\orcpub restart`).
+4. **Verifica la alternancia ES | EN** en la barra superior de la aplicación.
+
+> Si `all_content_en_names.edn` no existe (instalación limpia), la app sigue funcionando:
+> `ensure-en-overlay!` en `src/cljc/orcpub/i18n.cljc` lo ignora silenciosamente y el modo EN
+> usa los nombres originales del código SRD.
+
+---
+
+## Desarrollo local
 
 ```bash
-git clone https://github.com/orcpub/orcpub.git
-cd orcpub && code .
-# Click "Reopen in Container" when prompted, then:
-./scripts/dev-setup.sh     # Install deps, init DB, create test user
-./menu                     # Interactive service launcher
-```
-
-### Development (local machine)
-
-Requires Java 21, Leiningen 2.9+, and Datomic Pro (free, Apache 2.0).
-
-```bash
-git clone https://github.com/orcpub/orcpub.git
+git clone <este-repositorio>
 cd orcpub
-cp .env.example .env       # Dev defaults work out of the box
-./scripts/dev-setup.sh     # Install deps, start Datomic, init DB, create test user
-./menu start server        # Backend on port 8890
-./menu start figwheel      # Frontend hot-reload on port 3449
+lein fig:build          # compila el CLJS a resources/public/js/compiled/
+./menu                  # o .\orcpub start en Windows (servicios ocultos)
+# app en http://localhost:18892  (health: GET /health)
 ```
 
-Log in at `http://localhost:8890` with **test@test.com** / **testpass**.
-
-For the full walkthrough (including manual setup without scripts), see **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)**.
-
-### Self-hosting (Docker)
-
-For running your own production instance:
-
-```bash
-git clone https://github.com/orcpub/orcpub.git && cd orcpub
-./run                       # setup, build, and start (interactive)
-./docker-user.sh init       # create admin from .env settings
-```
-
-Visit `https://localhost`. See the [Docker deployment section](#docker-deployment) for full details including migration from older versions.
-
----
-
-## Development
-
-> **New to Clojure?** See [docs/migration/dev-tooling.md](docs/migration/dev-tooling.md) for an explanation of Leiningen, profiles, the REPL, and how the dev tooling is organized. For the full stack upgrade context, see [docs/MIGRATION-INDEX.md](docs/MIGRATION-INDEX.md).
-
-### Prerequisites
-
-If not using the devcontainer, you need:
-
-- **Java 21** (OpenJDK recommended) - [Adoptium](https://adoptium.net/)
-- **Leiningen** 2.9+ - [install guide](https://leiningen.org/#install)
-- **Datomic Pro** transactor - see [docs/migration/datomic-pro.md](docs/migration/datomic-pro.md)
-
-### Project Layout
-
-```
-src/
-├── clj/      # Server-only Clojure (JVM)
-├── cljc/     # Shared code (runs on both JVM and JS)
-└── cljs/     # Client-only ClojureScript
-web/
-└── cljs/     # Frontend application (Reagent/re-frame)
-dev/
-└── user.clj  # Dev tooling hub (REPL helpers + CLI)
-test/
-├── clj/      # Server-side tests
-├── cljc/     # Shared tests
-└── cljs/     # Frontend tests
-scripts/      # Shell scripts for service management
-docs/         # Technical documentation and migration guides
-```
-
-### Starting the Dev Environment
-
-There are two ways to run services: the **interactive menu** or **shell scripts** directly.
-
-#### Interactive Menu (recommended)
-
-```bash
-./menu
-```
-
-Displays service status and lets you start/stop services with single keystrokes.
-
-#### User Management
-
-```bash
-./menu add bob pass123                # Create bob@test.com (auto-verified)
-./menu add user                       # Interactive prompt for name/password
-./menu verify bob                     # Verify an existing user
-./menu delete bob                     # Delete a user
-./menu user                           # Show all user commands
-```
-
-Email auto-generates as `<name>@test.com`. Credentials are logged to `.test-users` (gitignored).
-
-#### Shell Scripts
-
-```bash
-# 1. Start Datomic transactor
-./scripts/start.sh datomic
-
-# 2. Initialize database (first time only)
-./scripts/start.sh init-db
-
-# 3. Start backend REPL
-./scripts/start.sh server
-
-# 4. Start Figwheel (frontend hot-reload, headless watcher)
-./scripts/start.sh figwheel
-
-# 5. Start Garden (CSS auto-compilation)
-./scripts/start.sh garden
-```
-
-Or run the first-time setup script, which starts Datomic, initializes the database, and creates a test user (`test` / `test@test.com` / `testpass`):
-
-```bash
-./scripts/dev-setup.sh
-```
-
-#### First-Time Dev Setup (manual)
-
-If not using the devcontainer or dev-setup.sh, you can run the steps yourself using `lein` (Leiningen, the Clojure build tool):
-
-```bash
-# Download all project dependencies
-lein deps
-
-# Start the Datomic database transactor
-./scripts/start.sh datomic
-
-# Create the database and apply the schema.
-# "with-profile init-db" tells Leiningen to skip slow ClojureScript compilation.
-# "run -m user init-db" runs the init-db command in dev/user.clj.
-lein with-profile init-db run -m user init-db
-
-# Create a test user (auto-verified, email = test@test.com)
-./menu add test testpass
-```
-
-### REPL Workflow
-
-Clojure development centers on the REPL (Read-Eval-Print Loop). Start one with:
-
-```bash
-lein repl
-```
-
-The `user` namespace loads automatically with these helpers:
-
-```clojure
-;; Start/stop the web server
-(start-server)
-(stop-server)
-
-;; Initialize the database (first time)
-(init-database)
-
-;; Start Figwheel from the REPL
-(fig-start)
-(cljs-repl)    ; connect to ClojureScript REPL (after fig-start)
-
-;; Database operations (no running server needed)
-(create-user! (conn) {:username "bob" :email "bob@example.com" :password "pass" :verify? true})
-(verify-user! (conn) "bob@example.com")
-(delete-user! (conn) "bob@example.com")
-```
-
-For the full list, see [docs/migration/dev-tooling.md](docs/migration/dev-tooling.md).
-
-### Validation
-
-Run these before committing:
-
-```bash
-# Server-side tests (210 tests, 963 assertions)
-lein test
-
-# Linter (0 errors expected; warnings are from third-party libs)
-lein lint
-
-# ClojureScript compilation check
-lein cljsbuild once dev
-```
-
-| Command | Scope | Catches |
-|---------|-------|---------|
-| `lein test` | Backend (JVM) | Logic, routes, DB, PDF errors |
-| `lein lint` | CLJ + CLJS | Typos, unused vars, style |
-| `lein cljsbuild once dev` | Frontend (CLJS) | Reagent/re-frame API changes |
-| `lein fig:build` | Full frontend | One-time CLJS compilation check |
-
-### Frontend Hot-Reload
-
-| Command | Mode | Use when |
-|---------|------|----------|
-| `./scripts/start.sh figwheel` | Headless watcher | Background/scripted startup |
-| `lein fig:dev` | Interactive REPL | You want a ClojureScript REPL in your terminal |
-| `lein fig:build` | One-time build | CI or quick compilation check |
-
-**CSS** is compiled separately by Garden (`lein garden once` or `./scripts/start.sh garden` for auto-watch). Both Figwheel and Garden need to run during active frontend work.
-
-### Editors
-
-Any editor with Clojure support works. Recommended options:
-
-| Editor | Plugin | REPL Connection |
-|--------|--------|----------------|
-| **VS Code** | [Calva](https://marketplace.visualstudio.com/items?itemName=betterthantomorrow.calva) | Jack-in with Leiningen, select `:dev` profile |
-| **IntelliJ** | [Cursive](https://cursive-ide.com/) | Built-in REPL support |
-| **Emacs** | [CIDER](https://cider.readthedocs.io/) | `C-c M-j` to jack in |
-| **Vim/Neovim** | [vim-fireplace](https://github.com/tpope/vim-fireplace) | Connect to nREPL |
-
-### Environment Variables
-
-Configuration is managed through a `.env` file at the repository root. Copy `.env.example` to get started:
-
-```bash
-cp .env.example .env
-```
-
-Key variables:
-
-| Variable | Purpose | Default |
-|----------|---------|---------|
-| `DATOMIC_URL` | Database connection string | `datomic:dev://localhost:4334/orcpub` |
-| `SIGNATURE` | JWT signing secret (**required**) | dev default in `.lein-env` |
-| `PORT` | Web server port | `8890` |
-| `EMAIL_SERVER_URL` | SMTP server | (optional) |
-| `CSP_POLICY` | Content Security Policy mode | `strict` |
-| `DEV_MODE` | Enable dev features | `true` in dev |
-
-**How env vars are loaded:**
-
-- **`./menu` and `./scripts/start.sh`** source `.env` automatically — recommended for most workflows.
-- **`lein repl` / `lein run`** read dev defaults from `.lein-env` (generated by `lein-environ` from the `:dev` profile). This includes a dev-only `SIGNATURE` so auth works out of the box.
-- **`.env` values** (via scripts) and **real env vars** override `.lein-env` defaults.
-
-See [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) for the full list and precedence rules.
-
----
-
-## Docker Deployment
-
-For self-hosting a production instance.
-
-### Containers
-
-| Container | Purpose |
-|-----------|---------|
-| `datomic` | Datomic Pro database transactor |
-| `orcpub` | JVM application server (Java 21) |
-| `web` | nginx reverse proxy with SSL termination |
-
-### Fresh Install
-
-```bash
-git clone https://github.com/orcpub/orcpub.git && cd orcpub
-
-# Full pipeline — setup, build, and start (interactive)
-./run
-
-# Pull pre-built images and start
-docker compose up -d
-
-# Create your first user (once containers are healthy)
-./docker-user.sh init                                   # from .env settings
-./docker-user.sh create <username> <email> <password>   # or directly
-```
-
-Visit `https://localhost` when running.
-
-To build from source instead of pulling images:
-
-```bash
-docker compose up --build -d
-```
-
-For environment variable details, see [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md).
-
-### Upgrading from Datomic Free (pre-2026)
-
-If you have an existing deployment using the old Java 8 / Datomic Free stack,
-your `./data` directory is **not compatible** with the new Datomic Pro transactor.
-The storage protocols (`datomic:free://` vs `datomic:dev://`) use different formats.
-
-**You must migrate your database before upgrading.** The migration tool handles this:
-
-**Bare metal** — use `scripts/migrate-db.sh` which wraps the `bin/datomic` CLI:
-
-```bash
-./scripts/migrate-db.sh backup                    # With old (Free) transactor running
-# ... stop Free transactor, move ./data aside, start Pro transactor ...
-./scripts/migrate-db.sh restore "datomic:dev://localhost:4334/orcpub?password=..."
-./scripts/migrate-db.sh verify
-```
-
-**Docker** — use `docker-migrate.sh` which runs `bin/datomic` inside containers:
-
-```bash
-./docker-migrate.sh backup        # With old stack running
-docker compose down
-docker compose up --build -d
-./docker-migrate.sh restore       # After new stack is healthy
-./docker-migrate.sh verify
-```
-
-Or run `./docker-migrate.sh full` for a guided migration.
-
-The backup is storage-protocol-independent and writes to `./backup/`, so databases
-of any size (including 20GB+) are handled. See [docs/migration/datomic-data-migration.md](docs/migration/datomic-data-migration.md)
-for the full guide including disk space planning and troubleshooting.
-
-### User Management
-
-```bash
-./docker-user.sh create <user> <email> <password>   # Create a verified user
-./docker-user.sh batch users.txt                     # Bulk create from file
-./docker-user.sh list                                # List all users
-./docker-user.sh check <user>                        # Check user status
-./docker-user.sh verify <user>                       # Verify unverified user
-```
-
-See [docs/docker-user-management.md](docs/docker-user-management.md) for details.
-
-### Importing Homebrew Content
-
-Place your `.orcbrew` file at `./deploy/homebrew/homebrew.orcbrew` — it loads automatically when clients connect. All homebrew must be combined into this single file.
-
-### Data Management
-
-- **Database**: Stored in `./data/`. Back up this directory when Datomic is stopped. Delete it to start fresh.
-- **Logs**: Stored in `./logs/`. Safe to clean up; does not affect character data. Set up log rotation for production.
-
-### Scripts Reference
-
-| Script | Purpose |
-|--------|---------|
-| `scripts/migrate-db.sh` | Migrate data from Datomic Free to Pro (bare metal) |
-| `docker-migrate.sh` | Migrate data from Datomic Free to Pro (Docker) |
-| `run` | Setup, build, and deploy — full pipeline or individual steps |
-| `docker-user.sh` | Create, verify, and list users in the database |
-
----
-
-## Architecture
-
-*From the original author, Larry Christensen*
-
-### Overview
-
-The design is based around the concept of hierarchical option selections applying modifiers to an entity.
-
-In D&D 5e you build characters (entities) by selecting from character options like race and class. Each selection may offer further sub-selections (subrace, subclass) and applies modifiers to the character (e.g., "Darkvision 60", "+2 Dexterity").
-
-Option selections are defined in **templates**. An entity is just a record of hierarchical choices. A **built entity** is a collection of derived attributes computed by applying all modifiers from all choices.
-
-```clojure
-;; An entity records choices
-(def character-entity {:options {:race
-                                 {:key :elf,
-                                  :options {:subrace {:key :high-elf}}}}})
-
-;; A template defines available options and their modifiers
-(def template {:selections [{:key :race
-                             :min 1 :max 1
-                             :options [{:name "Elf"
-                                        :key :elf
-                                        :modifiers [(modifier ?dex-bonus (+ ?dex-bonus 2))
-                                                    (modifier ?race "Elf")]
-                                        :selections [{:key :subrace
-                                                      :min 1 :max 1
-                                                      :options [{:name "High Elf"
-                                                                 :key :high-elf
-                                                                 :modifiers [(modifier ?subrace "High Elf")
-                                                                             (modifier ?int-bonus (+ ?int-bonus 1))]}]}]}]}]})
-
-;; Building resolves all modifiers into concrete values
-(def built-character (build-entity character-entity template))
-;; => {:race "Elf" :subrace "High Elf" :dex-bonus 2 :int-bonus 1}
-```
-
-### Why This Architecture?
-
-The naive approach stores characters as flat attribute maps with centralized calculation functions. This has problems:
-
-- Hard to track which options are selected vs. still needed
-- Data patches required as the application evolves
-- Centralized calculation functions become unmanageable as options grow
-- Not reusable across game systems
-
-The entity/template/modifier architecture fixes these:
-
-- You know exactly which options are selected and how every value is derived
-- Characters are stored as generic choices — no data migration needed when templates change
-- Logic for derived values lives with the options that create them, making it scalable and pluggable
-- The engine works for any entity in any system (characters, vehicles, etc.)
-
-### Modifiers
-
-Modifiers use `?<attribute-name>` references to build dependency chains:
-
-```clojure
-(modifier ?dexterity 12)
-(modifier ?intelligence 15)
-(modifier ?dex-mod (ability-mod ?dexterity))
-(modifier ?int-mod (ability-mod ?intelligence))
-(modifier ?initiative ?dex-mod)
-(modifier ?initiative (+ ?initiative (* 2 ?int-mod)))
-```
-
-**Order matters.** Since modifiers can reference attributes set by other modifiers, the system builds a dependency graph and applies modifiers in topologically sorted order. The `?<attribute-name>` references are what make this dependency tracking possible.
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b my-feature`
-3. Make your changes
-4. Run validation: `lein test && lein lint`
-5. Submit a pull request against `develop`
-
-We cannot accept pull requests containing copyrighted D&D content. You're welcome to fork and add content for private use.
-
----
-
-## FAQ
-
-**Q: I'm new to Clojure — where do I start?**
-
-A: Try [4Clojure exercises](https://4clojure.oxal.org/) for fundamentals, then pick up a small issue from the Issues tab. The [dev tooling guide](docs/migration/dev-tooling.md) explains the project-specific tooling.
-
-**Q: Can I add content from the Player's Handbook?**
-
-A: We cannot accept PRs with copyrighted content. Fork the project and add content for your own private use.
-
----
-
-## Disclaimer
-
-This tool is for personal use with content you legally possess. It is not affiliated with Roll20 or Wizards of the Coast.
-
-## Credits
-
-Larry Christensen — original author of [OrcPub2](https://github.com/larrychristensen/orcpub)
-
-## License
-
-[EPL-2.0](LICENSE)
+- Base de datos: Datomic Pro con transactor en `4336` (peer) / `4337` (H2), datos en `data-pro/` (no versionados).
+- Backups: `.\backup.bat` → ZIP en `backups/` (se conservan los últimos 10).
+- Suite E2E: `python scripts/e2e/e2e_account_and_dedup.py` (requiere los servicios activos).
+- Diagnóstico de duplicados de objetos: `python scripts/diag_dup_items.py`.
+
+## Licencia
+
+Ver [LICENSE](LICENSE). El contenido SRD está sujeto a la Open Game License 5.1
+(ver `resources/public/dnld/SRD-OGL_V5.1.pdf`).

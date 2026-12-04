@@ -3064,6 +3064,61 @@ The boots regain 2 hours of flying capability for every 12 hours they aren’t i
        of-type))
     (add-key item)))
 
+(defn- item-display-key
+  "Identidad VISIBLE de un objeto: nombre normalizado + tipo + rareza + coste.
+   Las variantes expandidas (p.ej. 'Armor of Resistance (Acid), Padded' vs
+   ', Plate') comparten ::name y tipo/rareza: en la lista visible se
+   agrupan en una sola entrada (los :key siguen vivos en los mapas de
+   busqueda). Las variantes legitimas +1/+2/+3 tienen nombre distinto y
+   se conservan."
+  [item]
+  [(some-> (or (::name item) (:name item)) s/lower-case s/trim)
+   (some-> (::type item) name)
+   (some-> (::rarity item) name)])
+
+(defn- item-dedup-key
+  "Clave de deduplicacion de un objeto: primero su :key (las fichas
+   persistentes referencian los objetos por :key, asi que la entrada que se
+   conserve SIEMPRE conserva esa :key); si no tiene :key, se usa nombre
+   normalizado + tipo + rareza + coste."
+  [item]
+  (if (:key item)
+    [:k (:key item)]
+    [:d (item-display-key item)]))
+
+(defn- more-complete?
+  "True si `b` es una definicion mas completa que `a` (descripcion mas larga):
+   prioriza la version SRD oficial, que siempre trae descripcion, sobre copias
+   homebrew minimas con la misma :key."
+  [a b]
+  (> (count (or (::description b) (:description b) ""))
+     (count (or (::description a) (:description a) ""))))
+
+(defn- dedup-pass
+  "Una pasada de deduplicacion por `kf`: conserva la entrada mas completa de
+   cada grupo, en el orden de primera aparicion."
+  [kf items]
+  (let [by-key (group-by kf items)
+        best   (into {}
+                     (map (fn [[k g]]
+                            [k (reduce (fn [a b] (if (more-complete? a b) b a)) g)]))
+                     by-key)
+        chosen (set (vals best))]
+    (filter chosen (distinct items))))
+
+(defn dedup-items
+  "Deduplica una secuencia de objetos (objetos magicos, equipo, armas,
+   armaduras) en dos pasadas: 1) por :key (nunca se altera una :key
+   persistida: las fichas ya creadas siguen resolviendo su objeto porque los
+   mapas de busqueda conservan todas las claves), y 2) por identidad visible
+   (nombre normalizado + categoria + rareza + coste) para que el compendio y
+   los selectores muestren cada objeto una sola vez. Se prioriza la primera
+   definicion completa con descripcion (version SRD oficial). Las variantes
+   +1/+2/+3 y los tipos distintos se conservan."
+  [items]
+  (dedup-pass item-display-key
+              (dedup-pass item-dedup-key items)))
+
 (defn expand-magic-items [magic-items]
   (flatten
    (map
