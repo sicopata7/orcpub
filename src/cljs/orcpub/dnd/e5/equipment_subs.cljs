@@ -170,7 +170,15 @@
  (fn [magic-weapons _]
    (map-by-key-or-id magic-weapons)))
 
-(defn magic-item-options [modifier-fn nm]
+(defn magic-item-options
+  "Opciones de selector para objetos magicos. La lista `items` puede traer
+   duplicados (SRD + custom + homebrew concatenados): se deduplica SOLO aqui,
+   en la lista visible del selector, con mi5e/dedup-items. Los mapas de busqueda
+   (::mi5e/magic-weapon-map, ::mi5e/magic-armor-map, ...) siguen derivando de
+   las listas completas ::mi5e/magic-weapons / ::mi5e/magic-armor /
+   ::mi5e/other-magic-items, asi que TODAS las :key persistidas en fichas
+   siguen resolviendo."
+  [modifier-fn nm]
   (fn [items _]
     (map
      (fn [{:keys [:db/id
@@ -193,7 +201,7 @@
            :modifiers [(modifier-fn
                         item-key
                         full-item)]})))
-     items)))
+     (mi5e/dedup-items items))))
 
 (reg-sub
  ::mi5e/magic-weapon-options
