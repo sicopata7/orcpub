@@ -25,7 +25,11 @@
             [cljs.reader :as reader]
             [bidi.bidi :as bidi]
             [cljs-http.client :as http]
-            [orcpub.dnd.e5.orcbrew-validation :as orcbrew-val]))
+            [cljs.core.async :refer [<!]]
+            [orcpub.dnd.e5.http-safe :as http-safe]
+            [orcpub.dnd.e5.event-utils :as event-utils]
+            [orcpub.dnd.e5.orcbrew-validation :as orcbrew-val])
+  (:require-macros [cljs.core.async.macros :refer [go]]))
 
 ;; =============================================================================
 ;; Version: 1.01 - Add conflict-resolution state for duplicate key handling
@@ -52,6 +56,244 @@
 ;; Resilient-loader companion to `plugins`: sources that failed validation on load
 ;; are preserved for repair here instead of being silently discarded.
 (def local-storage-plugins-rejected-key "plugins:rejected")
+
+;; ============================================================================
+;; HTTP Homebrew (server-side storage in Datomic Pro via /api/homebrew)
+;; ============================================================================
+;; Homebrew/plugins are persisted server-side via GET/PUT /api/homebrew so the
+;; content survives F5 and is shared by every DM and Jugador. localStorage
+;; "plugins" is kept only as an offline cache/fallback.
+;;
+;; Protocol: the frontend speaks EDN/Transit so keywords survive the round
+;; trip — GET /api/homebrew with Accept: application/edn returns the stored
+;; EDN string; PUT /api/homebrew with a :transit-params body stores it.
+
+(def homebrew-api-url "/api/homebrew")
+
+(defn- homebrew-get-headers
+  "Headers for GET /api/homebrew: ask for Transit + bearer auth from app-db.
+   The server answers application/transit+json, which http-safe decodes with
+   cljs-http's transit middleware (keywords survive the round trip)."
+  [db]
+  (merge {"Accept" "application/transit+json"}
+         (event-utils/auth-headers db)))
+
+(defn- valid-homebrew-body?
+  "A homebrew response body is only usable when it is a real map — never nil
+   and never an http-safe decode-error marker ({:decode-error ... :error ...
+   :raw ...}), which is what a raw-EDN response used to decode into."
+  [body]
+  (and (map? body)
+       (not (http-safe/decode-failed? body))
+       (not (contains? body :decode-error))
+       (not (contains? body :error))
+       (not (contains? body :raw))))
+
+(re-frame/reg-event-fx
+ ::load-homebrew-from-server
+ (fn [{:keys [db]} _]
+   (if (event-utils/auth-token db)
+     (go (let [resp (<! (http-safe/get homebrew-api-url {:headers (homebrew-get-headers db)}))]
+           (re-frame/dispatch [::homebrew-loaded resp])))
+     {})
+   {}))
+
+(re-frame/reg-event-fx
+ ::homebrew-loaded
+ (fn [{:keys [db]} [_ resp]]
+   (let [body (:body resp)
+         ok? (and (<= 200 (:status resp) 299) (valid-homebrew-body? body))
+         bad-body? (or (nil? body)
+                       (not (map? body))
+                       (http-safe/decode-failed? body)
+                       (contains? body :decode-error)
+                       (contains? body :error)
+                       (contains? body :raw))]
+     (cond
+       ;; good response (Transit/JSON decoded fine): store it in :plugins and
+       ;; cache it in localStorage as offline fallback
+       ok?
+       (do (when js/window.localStorage
+             (set-item local-storage-plugins-key (str body)))
+           {:db (assoc db :plugins (if (seq body) body {"Default Option Source" {}}))})
+
+       ;; decode-error / nil / non-map body: do NOT overwrite :plugins nor
+       ;; localStorage, do NOT sync to the server — just show a clean warning
+       (and (<= 200 (:status resp) 299) bad-body?)
+       (do (js/console.warn "orcpub: /api/homebrew devolvio una respuesta no decodificable; se conserva :plugins."
+                            (clj->js body))
+           {:dispatch [:show-error-message "No se pudo decodificar el contenido homebrew del servidor. Se mantiene la copia local."]})
+
+       ;; HTTP/network error: fall back to the localStorage cache
+       :else
+       (if-let [stored (get-local-storage-item local-storage-plugins-key)]
+         (if (map? stored)
+           {:db (assoc db :plugins stored)}
+           {:dispatch [:show-error-message "No se pudo cargar el contenido homebrew del servidor."]})
+         {:dispatch [:show-error-message "No se pudo cargar el contenido homebrew del servidor."]})))))
+
+(re-frame/reg-event-fx
+ ::sync-homebrew-to-server
+ ;; PUT the whole plugins library to /api/homebrew (Transit body, like every
+ ;;  other write in the app). The server stores it as the caller's PERSONAL
+ ;;  override ("user:<username>") when the caller is a Jugador, or publishes
+ ;;  the shared overrides (paquete "Custom" + paquetes modificados) under
+ ;;  "shared-custom" when the caller is DM/Admin — in both cases ANY
+ ;;  authenticated user persists; GET merges global + shared-custom + user.
+ ;;  (docstring aparte: reg-event-fx de esta version de re-frame no acepta
+ ;;   docstring y lo toma como interceptores -> warning en consola)
+ (fn [{:keys [db]} [_ plugins]]
+   (if (event-utils/auth-token db)
+     (go (let [resp (<! (http-safe/put homebrew-api-url
+                                       {:headers (merge {"Accept" "application/transit+json"}
+                                                        (event-utils/auth-headers db))
+                                        :transit-params plugins}))]
+           (re-frame/dispatch [::homebrew-sync-result resp])))
+     {})
+   {}))
+
+(re-frame/reg-event-fx
+ ::homebrew-sync-result
+ (fn [_ [_ resp]]
+   (cond
+     (<= 200 (:status resp) 299)
+     {:dispatch [:show-message "Contenido homebrew guardado en el servidor."]}
+
+     (= 403 (:status resp))
+     {:dispatch [:show-error-message "Solo los DMs pueden modificar el contenido del servidor (403)."]}
+
+     :else
+     {:dispatch [:show-error-message (str "No se pudo guardar el homebrew en el servidor (HTTP "
+                                          (:status resp) "). Se mantiene en este navegador.")]})))
+
+;; ============================================================================
+;; Encuentros del usuario persistidos en el servidor (Datomic Pro via
+;; /dnd/5e/encounters). Igual que homebrew: el frontend habla Transit
+;; (Accept: application/transit+json) para que las keywords de la estructura
+;; del encuentro sobrevivan el round-trip; el servidor guarda :data como EDN.
+;; ============================================================================
+
+(def encounters-api-url "/dnd/5e/encounters")
+
+(defn- encounters-headers
+  [db]
+  (merge {"Accept" "application/transit+json"}
+         (event-utils/auth-headers db)))
+
+(re-frame/reg-event-fx
+ ::load-encounters-from-server
+ (fn [{:keys [db]} _]
+   (if (event-utils/auth-token db)
+     (go (let [resp (<! (http-safe/get encounters-api-url {:headers (encounters-headers db)}))]
+           (re-frame/dispatch [::encounters-loaded resp])))
+     {})
+   {}))
+
+(re-frame/reg-event-fx
+ ::encounters-loaded
+ (fn [{:keys [db]} [_ resp]]
+   (let [body (:body resp)]
+     (if (and (<= 200 (:status resp) 299)
+              (vector? body)
+              (not (http-safe/decode-failed? body)))
+       {:db (assoc db :server-encounters body)}
+       {}))))
+
+(re-frame/reg-event-fx
+ ::save-encounter-to-server
+ ;; Crea (POST) o actualiza (PUT si ya tiene :db/id) el encuentro en el
+ ;; servidor. `encounter` = {:key kw :name str :data map :db/id opt}.
+ (fn [{:keys [db]} [_ encounter]]
+   (if (event-utils/auth-token db)
+     (go (let [payload {:key (:key encounter)
+                        :name (:name encounter)
+                        :data (:data encounter)}
+               resp (if-let [id (:db/id encounter)]
+                      (<! (http-safe/put (str encounters-api-url "/" id)
+                                         {:headers (encounters-headers db)
+                                          :transit-params payload}))
+                      (<! (http-safe/post encounters-api-url
+                                          {:headers (encounters-headers db)
+                                           :transit-params payload})))]
+           (re-frame/dispatch [::encounter-saved resp])))
+     {})
+   {}))
+
+(re-frame/reg-event-fx
+ ::encounter-saved
+ (fn [{:keys [db]} [_ resp]]
+   (let [body (:body resp)
+         ok? (and (<= 200 (:status resp) 299)
+                  (map? body)
+                  (not (http-safe/decode-failed? body))
+                  (:db/id body))
+         upsert (fn [es]
+                  (let [es (or es [])
+                        idx (first (keep-indexed (fn [i e] (when (= (:db/id e) (:db/id body)) i)) es))]
+                    (if idx
+                      (assoc es idx body)
+                      (conj es body))))]
+     (if ok?
+       {:db (update db :server-encounters upsert)}
+       {}))))
+
+(re-frame/reg-event-fx
+ ::delete-encounter-from-server
+ (fn [{:keys [db]} [_ id]]
+   (if (and id (event-utils/auth-token db))
+     (go (let [resp (<! (http-safe/delete (str encounters-api-url "/" id)
+                                          {:headers (encounters-headers db)}))]
+           (re-frame/dispatch [::encounter-deleted resp])))
+     {})
+   {}))
+
+(re-frame/reg-event-fx
+ ::encounter-deleted
+ (fn [{:keys [db]} [_ resp]]
+   (if (<= 200 (:status resp) 299)
+     {:db (update db :server-encounters
+                  (fn [es] (vec (remove #(= (:db/id %) (:deleted (:body resp))) es))))}
+     {})))
+
+(defn- load-plugins-from-server []
+  "Kick off GET /api/homebrew (async). Kept for backwards compatibility."
+  (re-frame/dispatch [::load-homebrew-from-server])
+  nil)
+
+(defn- save-plugins-to-server [plugins]
+  "Kick off PUT /api/homebrew (async). Kept for backwards
+   compatibility. Returns true — the result is reported via
+   ::homebrew-sync-result."
+  (re-frame/dispatch [::sync-homebrew-to-server plugins])
+  true)
+
+;; Keep localStorage write for non-plugin items (character, user, etc.)
+(defn set-item [key value]
+  (when js/window.localStorage
+    (.setItem js/window.localStorage key value)
+    true))
+
+(defn get-local-storage-item [local-storage-key]
+  (when-let [stored-str (when js/window.localStorage
+                        (.getItem js/window.localStorage local-storage-key))]
+    (try (reader/read-string stored-str)
+         (catch js/Object e
+           ;; SELF-HEAL first: the common corruption is a bare-colon empty
+           ;; keyword (":") from a custom element named "" or "'". Repair it in
+           ;; place, re-save, and load — instead of quarantining/deleting data.
+           (let [{:keys [text count]} (common/sanitize-edn-colons stored-str)]
+             (if (pos? count)
+               (try
+                 (let [healed (reader/read-string text)]
+                   (js/console.warn "REPAIRED" count "invalid empty-keyword key(s) in"
+                                    local-storage-key "- healed in place and re-saved.")
+                   (set-item local-storage-key text)
+                   healed)
+                 ;; sanitize produced something still unreadable -> normal fallback
+                 (catch js/Object _e2
+                   (handle-unreadable local-storage-key stored-str e)))
+               ;; nothing to heal (some other corruption) -> normal fallback
+               (handle-unreadable local-storage-key stored-str e)))))))
 
 (def default-route route-map/dnd-e5-char-builder-route)
 
@@ -248,12 +490,19 @@
   (when js/window.localStorage
     (set-item local-storage-class-key (str class))))
 
-(defn corrupt-slot-key
-  "Companion slot that holds the raw, unparseable contents of `k` for recovery."
-  [k]
-  (str k ":corrupt"))
+(defn plugins->local-store
+  "Persist the homebrew library: write the localStorage cache AND sync the
+   whole library to the server via PUT /api/homebrew (Jugador -> override
+   personal \"user:<username>\"; DM/Admin -> overrides compartidos en
+   \"shared-custom\"). Returns the localStorage write result so callers can
+   detect quota failures."
+  [plugins]
+  (let [ok? (when js/window.localStorage
+              (set-item local-storage-plugins-key (str plugins)))]
+    (re-frame/dispatch [::sync-homebrew-to-server plugins])
+    ok?))
 
-(defn plugins->local-store [plugins]
+(defn corrupt-slot-key []
   (when js/window.localStorage
     (let [ok? (set-item local-storage-plugins-key (str plugins))]
       (when-not ok?

@@ -1,5 +1,10 @@
 (ns orcpub.db.schema
-  (:require [orcpub.modifiers :as mod]
+  (:require [datomic.api :as d]
+            [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
+            [cheshire.core :as json]
+            [orcpub.modifiers :as mod]
             [orcpub.entity.strict :as se]
             [orcpub.dnd.e5.character :as char5e]
             [orcpub.dnd.e5.units :as units5e]
@@ -159,6 +164,9 @@
     :db/cardinality :db.cardinality/one}
    {:db/ident :orcpub.user/last-login
     :db/valueType :db.type/instant
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.user/role
+    :db/valueType :db.type/string
     :db/cardinality :db.cardinality/one}])
 
 (def entity-schema
@@ -232,6 +240,24 @@
      :db/cardinality :db.cardinality/one
      :db/noHistory true}
     {:db/ident ::char5e/notes
+     :db/valueType :db.type/string
+     :db/cardinality :db.cardinality/one
+     :db/noHistory true}
+    {:db/ident ::char5e/assigned-dm-id
+     :db/valueType :db.type/string
+     :db/cardinality :db.cardinality/one}
+    ;; RBAC: jugador propietario, DM y campaña asociada de la ficha.
+    ;; Se guardan dentro del componente ::se/values del personaje (igual que
+    ;; el resto de campos de la ficha) para que hagan round-trip con el frontend.
+    {:db/ident :orcpub.character/player
+     :db/valueType :db.type/string
+     :db/cardinality :db.cardinality/one
+     :db/noHistory true}
+    {:db/ident :orcpub.character/dm
+     :db/valueType :db.type/string
+     :db/cardinality :db.cardinality/one
+     :db/noHistory true}
+    {:db/ident :orcpub.character/campaign-id
      :db/valueType :db.type/string
      :db/cardinality :db.cardinality/one
      :db/noHistory true}]
@@ -404,6 +430,84 @@
      ::weapon5e/reach?
      ::weapon5e/ammunition?])))
 
+(def homebrew-schema
+  [{:db/ident :orcpub.homebrew/name
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.homebrew/content
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.homebrew/owner
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.homebrew/dm-assigned
+    :db/valueType :db.type/ref
+    :db/cardinality :db.cardinality/one
+    :db/noHistory true}
+   ;; Global server-wide homebrew content (.orcbrew plugins shared by all users).
+   ;; One entity per :orcpub.homebrew/key — the well-known key "global-content"
+   ;; holds the whole shared library as an EDN string in :orcpub.homebrew/data.
+   {:db/ident :orcpub.homebrew/key
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one
+    :db/unique :db.unique/identity}
+   {:db/ident :orcpub.homebrew/data
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one
+    :db/noHistory true}
+   {:db/ident :orcpub.homebrew/updated-at
+    :db/valueType :db.type/instant
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.homebrew/updated-by
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}])
+
+(def campaign-schema
+  "Campaign (campaña) attributes. A campaign belongs to exactly one DM
+   (:orcpub.campaign/dm holds the DM's username)."
+  [{:db/ident :orcpub.campaign/id
+    :db/valueType :db.type/uuid
+    :db/cardinality :db.cardinality/one
+    :db/unique :db.unique/identity}
+   {:db/ident :orcpub.campaign/name
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.campaign/description
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.campaign/dm
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.campaign/players
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/many}
+   {:db/ident :orcpub.campaign/created
+    :db/valueType :db.type/instant
+    :db/cardinality :db.cardinality/one}])
+
+(def encounter-schema
+  "Encuentros (Encounter Builder) persistidos en el servidor por usuario.
+   Una entidad por encuentro del propietario (:orcpub.encounter/owner):
+   :key (string único por owner), :name, :data (estructura completa del
+   encuentro como EDN, preservando keywords) y :updated-at."
+  [{:db/ident :orcpub.encounter/owner
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.encounter/key
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one
+    :db/unique :db.unique/identity}
+   {:db/ident :orcpub.encounter/name
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one}
+   {:db/ident :orcpub.encounter/data
+    :db/valueType :db.type/string
+    :db/cardinality :db.cardinality/one
+    :db/noHistory true}
+   {:db/ident :orcpub.encounter/updated-at
+    :db/valueType :db.type/instant
+    :db/cardinality :db.cardinality/one}])
+
 (def all-schemas
   (concat
    user-schema
@@ -415,4 +519,162 @@
    party-schema
    folder-schema
    magic-item-schema
-   weapon-schema))
+   weapon-schema
+   homebrew-schema
+   campaign-schema
+   encounter-schema))
+
+;; ---------------------------------------------------------------------------
+;; Global homebrew (.orcbrew) bootstrap
+;; ---------------------------------------------------------------------------
+
+(def global-homebrew-key "global-content")
+
+(defn user-homebrew-key
+  "Clave de la biblioteca homebrew PERSONAL de un usuario
+   (override/versión propia, p.ej. \"user:sicopata7\"). Vive en la misma
+   entidad :orcpub.homebrew/key, separada de global-content: los PUT de la
+   web escriben aquí (nunca corrompen all-content) y el GET hace
+   merge-with merge de global + usuario (el usuario gana en conflictos)."
+  [username]
+  (str "user:" username))
+
+(def shared-homebrew-key
+  "Clave de la biblioteca homebrew COMPARTIDA por DMs/Admins
+   (\"shared-custom\"). Los PUT /api/homebrew de un DM o Admin guardan aquí
+   (como diff frente a global-content) el paquete \"Custom\" y las
+   modificaciones de paquetes existentes, de modo que todo el contenido
+   creado/editado por un DM es visible para TODOS los usuarios del servidor
+   (Jugadores incluidos) y sobrevive a la recarga de global-content desde
+   homebrew/. Vive en la misma entidad :orcpub.homebrew/key."
+  "shared-custom")
+
+(def shared-custom-pack
+  "Nombre del paquete compartido donde viven los contenidos nuevos creados
+   por un DM/Admin sin paquete explícito."
+  "Custom")
+
+(defn find-homebrew-by-key
+  "Entidad homebrew para una :orcpub.homebrew/key dada, o nil."
+  [db key]
+  (d/q '[:find (pull ?e [*]) .
+         :in $ ?k
+         :where [?e :orcpub.homebrew/key ?k]]
+       db key))
+
+(defn find-global-homebrew
+  "Returns the entity holding the server-wide homebrew library under
+   :orcpub.homebrew/key \"global-content\", or nil."
+  [db]
+  (find-homebrew-by-key db global-homebrew-key))
+
+(defn- strip-bom
+  "Remove a leading UTF-8 BOM (\uFEFF). Community .orcbrew exports often carry
+   one and edn/read-string rejects it with 'Invalid token'."
+  [^String text]
+  (if (and text (pos? (count text)) (= \uFEFF (.charAt text 0)))
+    (subs text 1)
+    text))
+
+(defn pr-str-full
+  "pr-str with *print-length*/*print-level* unbound: the stored EDN must be
+   complete even for libraries with thousands of entries (this runtime has
+   *print-length* bound to 50, which would silently elide big maps as '...'
+   and corrupt the stored data)."
+  [x]
+  (binding [*print-length* nil *print-level* nil]
+    (pr-str x)))
+
+(defn parse-orcbrew-text
+  "Parse an .orcbrew file body robustly. Strips a leading UTF-8 BOM, tries EDN
+   first (unknown reader tags fall back to their value via :default; ##NaN and
+   ##Inf are native EDN), then JSON. Returns a map or nil."
+  [text]
+  (when (and text (not (str/blank? text)))
+    (let [text (strip-bom text)]
+      (or (try (let [v (edn/read-string {:default (fn [_tag v] v)} text)]
+                 (when (map? v) v))
+               (catch Exception _ nil))
+          (try (let [v (json/parse-string text true)]
+                 (when (map? v) v))
+               (catch Exception _ nil))))))
+
+(defn read-homebrew-dir
+  "Parse every *.orcbrew file in `dir` (default \"homebrew/\", overridable via
+   the HOMEBREW_DIR env var) into a {source-name plugin} map. Files are read
+   with EDN first, JSON as fallback; unparseable files are logged and skipped.
+   Returns {} when the directory does not exist or has no .orcbrew files."
+  [& [dir]]
+  (let [dir (or dir (some-> (System/getenv "HOMEBREW_DIR") not-empty) "homebrew")
+        f (io/file dir)]
+    (if (.isDirectory f)
+      (let [files (->> (.listFiles f)
+                       (filter #(.isFile ^java.io.File %))
+                       (filter #(str/ends-with? (.getName ^java.io.File %) ".orcbrew"))
+                       (sort-by #(.getName ^java.io.File %)))]
+        (reduce
+          (fn [acc ^java.io.File file]
+            (let [parsed (parse-orcbrew-text (slurp file :encoding "UTF-8"))]
+              (if (map? parsed)
+                (let [nm (str/replace (.getName file) #"\.orcbrew$" "")]
+                  (cond
+                    ;; whole file is {this-file-name plugin}
+                    (and (map? (get parsed nm)) (not (contains? acc nm)))
+                    (assoc acc nm (get parsed nm))
+                    ;; multi-source file ({source plugin} ...): merge every source
+                    (and (seq parsed) (every? (fn [[_ v]] (map? v)) parsed))
+                    (merge-with merge acc parsed)
+                    ;; otherwise treat the file itself as one source
+                    :else (assoc acc nm parsed)))
+                (do (println "WARNING: could not parse homebrew file" (.getName file))
+                    acc))))
+          {}
+          files))
+      {})))
+
+(defn sync-homebrew-dir!
+  "Merge every *.orcbrew file found in `dir` (default \"homebrew/\", HOMEBREW_DIR
+   env var overrides the path) into the stored global homebrew library
+   (:orcpub.homebrew/key \"global-content\" in Datomic Pro).
+
+   ALWAYS merges with (merge-with merge) on top of whatever is already stored,
+   so:
+   - .orcbrew files dropped into the folder are incorporated on EVERY server
+     boot (and on demand via POST /api/homebrew/reload-dir, no restart needed);
+   - content uploaded through the web (PUT /api/homebrew) is NEVER deleted.
+
+   Returns {:dir ... :files n :sources m :changed? bool}. Best-effort: any
+   error is logged and swallowed so the server still boots."
+  [conn & [dir]]
+  (try
+    (let [dir (or dir (some-> (System/getenv "HOMEBREW_DIR") not-empty) "homebrew")
+          from-dir (read-homebrew-dir dir)
+          db (d/db conn)
+          existing-entry (find-global-homebrew db)
+          existing (parse-orcbrew-text (:orcpub.homebrew/data existing-entry))
+          existing (if (map? existing) existing {})
+          merged (merge-with merge existing from-dir)
+          changed? (or (nil? existing-entry) (not= merged existing))]
+      (when changed?
+        @(d/transact conn [(cond-> {:orcpub.homebrew/data (pr-str-full merged)
+                                    :orcpub.homebrew/updated-at (java.util.Date.)
+                                    :orcpub.homebrew/updated-by "homebrew-dir-sync"}
+                           (some? existing-entry) (assoc :db/id (:db/id existing-entry))
+                           (nil? existing-entry) (assoc :orcpub.homebrew/key global-homebrew-key))])
+        (println "sync-homebrew-dir!: merged" (count from-dir) "file(s) from" dir
+                 "->" (count merged) "source(s) now in global-content"))
+      {:dir dir
+       :files (count from-dir)
+       :sources (count merged)
+       :changed? changed?})
+    (catch Exception e
+      (println "WARNING: sync-homebrew-dir! failed:" (.getMessage e))
+      {:dir (or dir "homebrew") :files 0 :sources 0 :changed? false :error (.getMessage e)})))
+
+(defn load-homebrew-dir-if-empty!
+  "Deprecated alias kept for backwards compatibility — now delegates to
+   sync-homebrew-dir!, which ALWAYS merges the homebrew/ folder into the
+   stored global-content (and never deletes web-uploaded content)."
+  [conn & [dir]]
+  (sync-homebrew-dir! conn dir))
+

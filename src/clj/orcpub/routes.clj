@@ -1374,15 +1374,29 @@
         {:status 200})
       {:status 401})))
 
-(defn item-list [{:keys [db identity]}]
+(defn item-list
+  "GET /dnd/5e/items — check-auth. Returns the caller's own custom items PLUS
+   the items owned by any DM/Admin user (shared read-only with everyone —
+   players can neither modify nor delete them: save/delete still check
+   ::mi5e/owner). This is what makes DM-created objetos/armas/armaduras/
+   objetos mágicos visible in the compendium and character sheets of players."
+  [{:keys [db identity]}]
   (let [username (:user identity)
-        items (d/q '[:find (pull ?e [*])
-                     :in $ ?username
-                     :where
-                     [?e ::mi5e/owner ?username]]
-                   db
-                   username)]
-    {:status 200 :body (map first items)}))
+        own (d/q '[:find (pull ?e [*])
+                   :in $ ?username
+                   :where
+                   [?e ::mi5e/owner ?username]]
+                 db
+                 username)
+        shared (d/q '[:find (pull ?e [*])
+                      :in $ ?roles
+                      :where
+                      [?e ::mi5e/owner ?o]
+                      [?u :orcpub.user/username ?o]
+                      [?u :orcpub.user/role ?r]
+                      [(contains? ?roles ?r)]]
+                    db #{"DM" "Admin"})]
+    {:status 200 :body (map first (concat own shared))}))
 
 (defn- character-visible-ids
   "Entity ids of the fichas visible to `username` in \"Mis personajes\":
@@ -2404,11 +2418,21 @@
      :headers {"Content-Type" "application/transit+json"}
      :body (.toString out "UTF-8")}))
 
+(defn- staff-role?
+  "True when the JWT identity carries role \"DM\" or \"Admin\" — the roles
+   allowed to publish shared homebrew content server-wide."
+  [identity]
+  (contains? #{"DM" "Admin"} (:role identity)))
+
 (defn get-homebrew
   "GET /api/homebrew — protected by check-auth. Returns the homebrew library
-   VISIBLE to the caller: global-content (all-content + ficheros homebrew/)
-   fusionado con el override personal del usuario (\"user:<username>\") via
-   merge-with merge — el override del usuario gana en conflictos, pero
+   VISIBLE to the caller, as an ordered deep merge (merge-with merge):
+     1. global-content (all-content + ficheros homebrew/) — base
+     2. shared-custom (paquete \"Custom\" + overrides compartidos de paquetes
+        publicados por DM/Admin) — gana sobre global-content al coincidir
+        nombre de paquete o :key, y sobrevive a la recarga de homebrew/
+     3. user:<username> (override PERSONAL y privado del usuario) — gana sobre
+        todo lo anterior solo para ese usuario.
    global-content nunca se corrompe. application/transit+json when the Accept
    header includes \"transit\", JSON otherwise (never raw EDN, which the HTTP
    client cannot decode). Contaminated global-content (decode-error markers)
@@ -2416,10 +2440,12 @@
   [{:keys [db conn identity] :as request}]
   (let [username (:user identity)
         entry (schema/find-global-homebrew db)
+        shared-entry (schema/find-homebrew-by-key db schema/shared-homebrew-key)
         user-entry (schema/find-homebrew-by-key db (schema/user-homebrew-key username))
         parsed (parse-homebrew-data (:orcpub.homebrew/data entry))
+        shared-parsed (parse-homebrew-data (:orcpub.homebrew/data shared-entry))
         user-parsed (parse-homebrew-data (:orcpub.homebrew/data user-entry))
-        merged (merge-with merge parsed user-parsed)
+        merged (merge-with merge parsed shared-parsed user-parsed)
         cleaned (clean-homebrew-data merged)]
     (when (and conn entry (not= cleaned parsed))
       (try
@@ -2455,35 +2481,134 @@
     (set? x) (into #{} (map denormalize-json-keys) x)
     :else x))
 
+(defn- canon-key [k] (if (keyword? k) (name k) (str k)))
+
+(defn- canon
+  "Canonical form for comparison: keyword keys/values -> name string, map keys
+   -> strings, sets -> sorted vectors, recursive. Values that JSON cannot
+   represent (sets, keywords, instants...) become comparable between the EDN
+   library and a JSON body, so a JSON PUT of an unmodified package is
+   recognized as equal to global-content."
+  [x]
+  (cond
+    (map? x) (into {} (map (fn [[k v]] [(canon-key k) (canon v)])) x)
+    (set? x) (vec (sort-by pr-str (map canon x)))
+    (sequential? x) (mapv canon x)
+    (keyword? x) (name x)
+    :else x))
+
+(defn- shared-overrides
+  "Packages of `data` that differ from the `global` library: brand-new packages
+   (e.g. \"Custom\") and updated versions of existing ones. Packages equal to
+   global (compared in canonical form, so a JSON round-trip still matches) are
+   dropped, so a later reload of homebrew/ (reload-dir) still reaches every
+   user instead of being frozen by a full-library copy."
+  [global data]
+  (into {}
+        (keep (fn [[k v]] (when (not= (canon v) (canon (get global k))) [k v])))
+        data))
+
+(defn- global-key-lookup
+  "Map (name kw) -> kw for every keyword key found recursively in `global`
+   (content types like :orcpub.dnd.e5/spells, item keys like :alert, fields...)."
+  [x]
+  (let [m (atom {})]
+    (letfn [(walk [v]
+              (cond
+                (map? v) (doseq [[k vv] v]
+                           (when (keyword? k)
+                             ;; preferir la keyword CON namespace (p.ej.
+                             ;; :orcpub.dnd.e5/spells sobre :spells)
+                             (swap! m update (name k)
+                                    (fn [prev]
+                                      (cond
+                                        (nil? prev) k
+                                        (namespace prev) prev
+                                        (namespace k) k
+                                        :else prev))))
+                           (walk vv))
+                (sequential? v) (doseq [e v] (walk e))
+                :else nil))]
+      (walk x))
+    @m))
+
+(defn- rekey-to-global
+  "JSON bodies lose keyword namespaces on the wire (the JSON encoder emits
+   `name`, so :orcpub.dnd.e5/spells arrives as \"spells\"). Re-attach the
+   original keyword keys (looked up in global-content) so a JSON PUT diffs
+   against global-content exactly like the Transit PUT the frontend sends."
+  [lookup x]
+  (cond
+    (map? x) (into {}
+                   (map (fn [[k v]]
+                          (let [k2 (if (and (string? k) (contains? lookup k))
+                                     (get lookup k)
+                                     k)]
+                            [k2 (rekey-to-global lookup v)])))
+                   x)
+    (sequential? x) (mapv #(rekey-to-global lookup %) x)
+    :else x))
+
 (defn put-homebrew
   "PUT /api/homebrew — protected by check-auth (cualquier usuario autenticado).
-   Accepts a Transit or JSON map and stores it as the caller's PERSONAL homebrew
-   library under :orcpub.homebrew/key \"user:<username>\" in Datomic Pro — an
-   override/versión personalizada that never corrupts the shared
-   global-content (all-content). GET /api/homebrew merges global + user, so
-   creaciones/ediciones/borrados de Monstruos, Conjuros, Dotes, etc. hechas
-   desde la web sobreviven a F5, limpieza de localStorage y cambio de
-   dispositivo. Returns 200 with the resulting merged library (same
-   negotiation as GET), 400 if the body is not a map."
+   Accepts a Transit or JSON map.
+
+   - Rol DM/Admin: the content is published SERVER-WIDE. Only the packages
+     that differ from global-content are stored under
+     :orcpub.homebrew/key \"shared-custom\" in Datomic Pro (the \"Custom\"
+     package plus shared overrides of existing packages), so every user —
+     Jugadores included — sees it via GET /api/homebrew, and nothing is stored
+     as private \"user:<dm>\".
+   - Rol Jugador: the map is stored as the caller's PERSONAL homebrew library
+     under :orcpub.homebrew/key \"user:<username>\" — an override/versión
+     personalizada that never corrupts global-content nor shared-custom.
+
+   GET /api/homebrew merges global + shared-custom + user, so
+   creaciones/ediciones/borrados hechos desde la web sobreviven a F5, limpieza
+   de localStorage y cambio de dispositivo. Returns 200 with the resulting
+   merged library (same negotiation as GET), 400 if the body is not a map."
   [{:keys [db conn identity json-params transit-params] :as request}]
-  (let [data (clean-homebrew-data (or transit-params (some-> json-params denormalize-json-keys)))
-        username (:user identity)
-        hb-key (schema/user-homebrew-key username)]
+  (let [global (parse-homebrew-data (:orcpub.homebrew/data (schema/find-global-homebrew db)))
+        raw (or transit-params (some-> json-params denormalize-json-keys))
+        ;; Los bodies JSON pierden el namespace de las keywords al serializar;
+        ;; se re-colocan con las claves de global-content para que el diff
+        ;; (y el almacenamiento) casen exactamente con la librería base.
+        data (clean-homebrew-data (if (and (map? raw) (nil? transit-params))
+                                    (rekey-to-global (global-key-lookup global) raw)
+                                    raw))
+        username (:user identity)]
     (if-not (map? data)
       {:status 400
        :body {:error "Se esperaba un mapa (JSON o Transit) con el contenido homebrew"}}
-      (let [existing (schema/find-homebrew-by-key db hb-key)
-            tx [(cond-> {:orcpub.homebrew/data (pr-str-full data)
-                         :orcpub.homebrew/updated-at (java.util.Date.)
-                         :orcpub.homebrew/updated-by username
-                         :orcpub.homebrew/owner username
-                         :orcpub.homebrew/key hb-key}
-                  (some? existing) (assoc :db/id (:db/id existing)))]]
-        @(d/transact conn tx)
-        (get-homebrew {:db (d/db conn)
-                       :conn conn
-                       :identity identity
-                       :headers (:headers request)})))))
+      (if (staff-role? identity)
+        ;; DM/Admin: publicar como override compartido en "shared-custom"
+        (let [shared (shared-overrides global data)
+              existing (schema/find-homebrew-by-key db schema/shared-homebrew-key)
+              tx [(cond-> {:orcpub.homebrew/data (pr-str-full shared)
+                           :orcpub.homebrew/updated-at (java.util.Date.)
+                           :orcpub.homebrew/updated-by username
+                           :orcpub.homebrew/owner schema/shared-homebrew-key
+                           :orcpub.homebrew/key schema/shared-homebrew-key}
+                    (some? existing) (assoc :db/id (:db/id existing)))]]
+          @(d/transact conn tx)
+          (get-homebrew {:db (d/db conn)
+                         :conn conn
+                         :identity identity
+                         :headers (:headers request)}))
+        ;; Jugador: override personal y privado en "user:<username>"
+        (let [hb-key (schema/user-homebrew-key username)
+              existing (schema/find-homebrew-by-key db hb-key)
+              tx [(cond-> {:orcpub.homebrew/data (pr-str-full data)
+                           :orcpub.homebrew/updated-at (java.util.Date.)
+                           :orcpub.homebrew/updated-by username
+                           :orcpub.homebrew/owner username
+                           :orcpub.homebrew/key hb-key}
+                    (some? existing) (assoc :db/id (:db/id existing)))]]
+          @(d/transact conn tx)
+          (get-homebrew {:db (d/db conn)
+                         :conn conn
+                         :identity identity
+                         :headers (:headers request)}))))))
 
 (defn reload-homebrew-dir
   "POST /api/homebrew/reload-dir — protected by check-auth + require-role-dm.
@@ -2857,13 +2982,14 @@
        ["/api/users/:username/role" ^:interceptors [check-auth require-role-dm]
         {:put `set-user-role}]
        ;; Global homebrew content (shared .orcbrew library, persisted in Datomic).
+       ;; GET devuelve global-content + shared-custom (DM/Admin) + user:<username>.
        ;; NOTE: JSON/Transit body parsing (body-params) is inherited from the
        ;; root "/" route, same as /api/campaigns.
        ["/api/homebrew" ^:interceptors [check-auth]
         {:get `get-homebrew}]
-       ;; PUT guarda el override PERSONAL del usuario ("user:<username>"): cualquier
-       ;; usuario autenticado persiste sus creaciones/ediciones/borrados de Monstruos,
-       ;; Conjuros, Dotes, etc. sin corromper global-content (all-content).
+       ;; PUT: DM/Admin publican en "shared-custom" (visible para TODOS los
+       ;; usuarios); un Jugador guarda su override PERSONAL en "user:<username>"
+       ;; sin corromper global-content ni shared-custom.
        ["/api/homebrew" ^:interceptors [check-auth]
         {:put `put-homebrew}]
        ;; Encuentros del usuario (Encounter Builder) persistidos en Datomic Pro.

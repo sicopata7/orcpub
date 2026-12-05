@@ -144,7 +144,8 @@
 
 (def plugins->local-store-interceptor
   ;; plugins->local-store (db.cljs) writes the localStorage cache AND syncs
-  ;; the library to the server via PUT /api/homebrew (DM only, 403 otherwise).
+  ;; the library to the server via PUT /api/homebrew (Jugador -> user:<username>;
+  ;; DM/Admin -> shared-custom, visible para todos).
   (after plugins->local-store))
 
 (def set-changed (->interceptor
@@ -728,6 +729,18 @@
       {:dispatch-n [[:set-builder-field-errors {}]
                     [:show-error-message fallback-message builder-error-ttl]]})))
 
+(defn- default-option-pack
+  "Paquete por defecto para homebrew nuevo sin option-pack explícito.
+   DM/Admin: el paquete compartido \"Custom\" (el servidor lo guarda en
+   \"shared-custom\" y es visible para todos los usuarios). Jugador: el
+   paquete privado \"Unsorted Homebrew\" (solo queda en user:<username>)."
+  [db option-pack]
+  (if (s/blank? option-pack)
+    (if (contains? #{"DM" "Admin"} (some-> (get-in db [:user-data :user-data :role]) name))
+      "Custom"
+      "Unsorted Homebrew")
+    option-pack))
+
 (defn reg-save-homebrew [type-name
                          event-key
                          item-key
@@ -749,12 +762,13 @@
              ;; never silently save under a placeholder. Placeholder-filling +
              ;; name-sanitizing is the explicit "save anyway" path only.
              normalized-item (orcbrew-val/normalize-text-in-data item)
-             item-with-key (assoc normalized-item :key key)
+             src (default-option-pack db option-pack)
+             item-with-key (assoc normalized-item :key key :option-pack src)
              plugins (:plugins db)
              explanation (spec/explain-data spec-key item-with-key)]
          (if (nil? explanation)
            (let [new-plugins (assoc-in plugins
-                                       [option-pack plugin-key key]
+                                       [src plugin-key key]
                                        item-with-key)
                  ;; Encuentros: persistir TAMBIEN en el servidor (Datomic Pro,
                  ;; /dnd/5e/encounters) para que sobrevivan a F5/cambio de dispositivo.
@@ -768,7 +782,7 @@
                              [:span.text-shadow
                               (str type-name " saved to your browser which could be lost if you clear your browser history or your browser storage fill up, you MUST export and save the content source by clicking ")]
                              [:span.pointer.underline.black
-                              {:on-click #(dispatch [::e5/export-plugin option-pack (new-plugins option-pack)])}
+                              {:on-click #(dispatch [::e5/export-plugin src (new-plugins src)])}
                               "here"]]
                             60000]] server-sync (conj server-sync))})
            (builder-field-error-fx type-name explanation item error-message anyway-event-key)))))
@@ -787,7 +801,7 @@
              ;; be persisted with a broken key. This is the sanitized output the
              ;; "save anyway with placeholders" button is supposed to produce.
              sanitized (orcbrew-val/sanitize-item-names filled-item type-name)
-             src (if (s/blank? option-pack) "Unsorted Homebrew" option-pack)
+             src (default-option-pack db option-pack)
              item-with-key (assoc sanitized :option-pack src)
              new-plugins (assoc-in (:plugins db) [src plugin-key (:key item-with-key)] item-with-key)
              server-sync (when (= plugin-key ::e5/encounters)
@@ -898,9 +912,10 @@
                                ::selections5e/save-selection-anyway)
        ;; All good — save
        :else
-       (let [new-plugins (assoc-in plugins
-                                   [option-pack ::e5/selections key]
-                                   item-with-key)]
+       (let [src (default-option-pack db option-pack)
+             new-plugins (assoc-in plugins
+                                   [src ::e5/selections key]
+                                   (assoc item-with-key :option-pack src))]
          {:dispatch-n [[::e5/set-plugins new-plugins]
                        [:set-builder-field-errors {}]
                        [:show-warning-message
@@ -908,7 +923,7 @@
                          [:span.text-shadow
                           "Selection saved to your browser which could be lost if you clear your browser history or your browser storage fill up, you MUST export and save the content source by clicking "]
                          [:span.pointer.underline.black
-                          {:on-click #(dispatch [::e5/export-plugin option-pack (new-plugins option-pack)])}
+                          {:on-click #(dispatch [::e5/export-plugin src (new-plugins src)])}
                           "here"]]
                         60000]]})))))
 
@@ -921,7 +936,7 @@
    (let [{:keys [option-pack] :as item} (::selections5e/builder-item db)
          normalized-item (orcbrew-val/normalize-text-in-data item)
          {filled-item :item} (orcbrew-val/fill-all-missing-fields normalized-item ::e5/selections)
-         src (if (s/blank? option-pack) "Unsorted Homebrew" option-pack)
+         src (default-option-pack db option-pack)
          key (common/name-to-kw (:name filled-item))
          item-with-key (assoc filled-item :key key :option-pack src)
          new-plugins (assoc-in (:plugins db) [src ::e5/selections key] item-with-key)]
@@ -1446,6 +1461,8 @@
  :change-password
  (fn [{:keys [db]} [_ {:keys [current-password new-password]}]]
    {:db (dissoc db :password-change-sent? :password-change-error)
+    ;; El cambio de contraseña NUNCA debe dejar Orcacle abierto.
+    :dispatch [:close-orcacle]
     :http {:method :post
            :headers (authorization-headers db)
            :url (backend-url "/api/account/change-password")

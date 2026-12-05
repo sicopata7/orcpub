@@ -8729,30 +8729,47 @@
                    [:div.m-t-5.red (i18n/t :ui :passwords-dont-match)])
                  [:div.m-t-5
                   [:button.form-button
-                   {:disabled (not can-pw-submit?)
-                    :on-click #(when can-pw-submit?
-                                 (dispatch [:change-password {:current-password @pw-current
-                                                              :new-password @pw-new}])
-                                 (reset! pw-current "")
-                                 (reset! pw-new "")
-                                 (reset! pw-confirm ""))}
+                   {:type "button"
+                    :disabled (not can-pw-submit?)
+                    :on-click (fn [e]
+                                (.preventDefault e)
+                                (.stopPropagation e)
+                                (when can-pw-submit?
+                                  (dispatch [:change-password {:current-password @pw-current
+                                                               :new-password @pw-new}])
+                                  (reset! pw-current "")
+                                  (reset! pw-new "")
+                                  (reset! pw-confirm "")))}
                    (ui "Save")]
                   [:button.link-button.m-l-10
-                   {:on-click #(do (reset! editing-pw? false)
-                                   (reset! pw-current "")
-                                   (reset! pw-new "")
-                                   (reset! pw-confirm "")
-                                   (dispatch [:change-password-clear]))}
+                   {:type "button"
+                    :on-click (fn [e]
+                                (.preventDefault e)
+                                (.stopPropagation e)
+                                (reset! editing-pw? false)
+                                (reset! pw-current "")
+                                (reset! pw-new "")
+                                (reset! pw-confirm "")
+                                (dispatch [:change-password-clear]))}
                    (ui "Cancel")]]
                  (when (and pw-error (not= :wrong-current-password pw-error))
                    [:div.m-t-5.red (i18n/t :ui :password-change-failed)])]
                 [:div.m-t-5
                  [:button.link-button
-                  {:on-click #(do (reset! editing-pw? true)
-                                  (reset! pw-current "")
-                                  (reset! pw-new "")
-                                  (reset! pw-confirm "")
-                                  (dispatch [:change-password-clear]))}
+                  {:type "button"
+                   :on-click (fn [e]
+                               ;; NUNCA enviar un formulario ni dejar que el click
+                               ;; burbujee (el header abre Orcacle): solo abrir el
+                               ;; formulario de contraseña y cerrar Orcacle si
+                               ;; estuviera abierto.
+                               (.preventDefault e)
+                               (.stopPropagation e)
+                               (reset! editing-pw? true)
+                               (reset! pw-current "")
+                               (reset! pw-new "")
+                               (reset! pw-confirm "")
+                               (dispatch [:change-password-clear])
+                               (dispatch [:close-orcacle]))}
                   (ui "Change Password")]])])]
           ;; ─── Email Updates Toggle ─────────────────────────────────
           [:div.p-5
