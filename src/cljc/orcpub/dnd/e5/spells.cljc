@@ -4262,7 +4262,7 @@ An affected creature is aware of the spell and can thus avoid answering question
    when `k` has no definition AND is a known old-name alias whose target IS loaded
    does it return the target. Never overrides a loaded spell, never guesses."
   [spells-map k]
-  (if (get spells-map k)
+  (if (common/lookup-by-key spells-map k)
     k
-    (let [target (get spell-key-aliases k)]
-      (if (and target (get spells-map target)) target k))))
+    (let [target (common/lookup-by-key spell-key-aliases k)]
+      (if (and target (common/lookup-by-key spells-map target)) target k))))

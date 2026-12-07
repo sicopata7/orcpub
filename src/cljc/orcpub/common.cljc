@@ -388,6 +388,169 @@
 (defn aloof-sort-by [sorter coll]
   (sort-by (comp lower-case sorter) coll))
 
+;; ---------------------------------------------------------------------------
+;; Type-safe key comparison. Homebrew content that arrived over plain JSON
+;; (or from an old localStorage cache) carries :key values as STRINGS
+;; ("chromatic-orb") while the SRD data uses KEYWORDS (:encode-thoughts).
+;; Plain `compare` on such a mix throws "Cannot compare chromatic-orb to
+;; :encode-thoughts" (CLJS) / ClassCastException (JVM), crashing every
+;; sorted-set-by / sorted-map-by / sort-by over :key. The helpers below make
+;; any mix of keyword / string / nil / other comparable without throwing and
+;; with a deterministic tie-break so sorted collections never collapse
+;; distinct entries.
+;; ---------------------------------------------------------------------------
+
+(defn key->comparable-str
+  "Homogeneous string representation of a key, so `compare` never sees mixed
+  types: keyword -> \"ns/name\" (or \"name\"), string -> stripped of a leading
+  \":\", nil -> \"\", anything else -> (str x)."
+  [k]
+  (cond
+    (keyword? k) (if-let [ns (namespace k)]
+                   (str ns "/" (name k))
+                   (name k))
+    (string? k)  (if (s/starts-with? k ":")
+                   (subs k 1)
+                   k)
+    (nil? k)     ""
+    :else        (str k)))
+
+(defn key->kw
+  "Canonical keyword form of a key: a string gains the leading colon (a
+  leading \":\" is stripped first, and \"ns/name\" keeps its namespace),
+  keywords pass through, nil stays nil, anything else becomes (keyword (str x))."
+  [k]
+  (cond
+    (keyword? k) k
+    (string? k)  (keyword (if (s/starts-with? k ":") (subs k 1) k))
+    (nil? k)     nil
+    :else        (keyword (str k))))
+
+(defn safe-compare
+  "Type-safe `compare`: uses native `compare` when the two values are mutually
+  comparable (numbers, strings, keywords among themselves, ...); when it throws
+  (mixed types, e.g. string \"chromatic-orb\" vs keyword :encode-thoughts) falls
+  back to comparing the homogeneous `key->comparable-str` forms. A native 0 on
+  values that are `not=` (e.g. :ns/a vs :a) is broken deterministically by
+  `pr-str`, so `sorted-set-by`/`sorted-map-by` never lose entries."
+  [a b]
+  (if (= a b)
+    0
+    (let [c #?(:cljs (try (compare a b) (catch js/Error _ ::thrown))
+               :clj  (try (compare a b) (catch Exception _ ::thrown)))]
+      (cond
+        (= c ::thrown) (let [c2 (compare (key->comparable-str a) (key->comparable-str b))]
+                         (if (zero? c2)
+                           (compare (pr-str a) (pr-str b))
+                           c2))
+        (zero? c)      (compare (pr-str a) (pr-str b))
+        :else          c))))
+
+(defn safe-compare-keys
+  "`safe-compare` for :key-style values (keyword / string / nil mix)."
+  [k1 k2]
+  (safe-compare k1 k2))
+
+(defn safe-compare-seq
+  "Element-wise `safe-compare` over sequences (vectors like selection paths or
+  juxt tuples), so a mixed-type element deep inside never throws."
+  [a b]
+  (loop [xs (seq a) ys (seq b)]
+    (cond
+      (nil? xs) (if (nil? ys) 0 -1)
+      (nil? ys) 1
+      :else (let [c (safe-compare (first xs) (first ys))]
+              (if (zero? c)
+                (recur (next xs) (next ys))
+                c)))))
+
+(defn lookup-by-key
+  "Lookup in map `m` by `k` regardless of whether `k` or the stored key is a
+  keyword or a string: tries `k` itself, its keyword form (strings), and its
+  bare name string (keywords). Finds :chromatic-orb whether the map is keyed by
+  \"chromatic-orb\" or :chromatic-orb."
+  [m k]
+  (or (get m k)
+      (when (string? k)
+        (or (get m (key->kw k))
+            (get m (if (s/starts-with? k ":") (subs k 1) k))))
+      (when (keyword? k)
+        (get m (name k)))))
+
+(defn index-by-key
+  "Like `map-by-key` but indexes every value under ALL comparable forms of its
+  :key (raw key, keyword form, and bare name string when the raw key is a
+  keyword), so `(m k)` / `(get m k)` succeeds whether the caller passes
+  :chromatic-orb or \"chromatic-orb\". Falls back to (name-to-kw :name) when
+  :key is missing, exactly like the old map-by-key call sites."
+  [values]
+  (reduce
+   ;; OJO: no destructurar {:keys [name ...]} — la variable local `name`
+   ;; sombrearía clojure.core/name y `(name k)` explotaría en runtime
+   ;; ("name.call is not a function" en el JS compilado).
+   (fn [m v]
+     (let [k  (or (:key v) (name-to-kw (:name v)))
+           kk (key->kw k)
+           ks (when (keyword? k) (clojure.core/name k))]
+       (cond-> (assoc m k v)
+         (and kk (not= kk k))              (assoc kk v)
+         (and ks (not= ks k) (not= ks kk)) (assoc ks v))))
+   {}
+   values))
+
+(defn global-key-lookup
+  "Map (name kw) -> kw for every keyword key found recursively in `x` (content
+  types like :orcpub.dnd.e5/spells, item keys like :alert, fields...). Prefers
+  the keyword WITH namespace (e.g. :orcpub.dnd.e5/spells over :spells)."
+  [x]
+  (let [m (atom {})]
+    (letfn [(walk [v]
+              (cond
+                (map? v) (doseq [[k vv] v]
+                           (when (keyword? k)
+                             (swap! m update (name k)
+                                    (fn [prev]
+                                      (cond
+                                        (nil? prev) k
+                                        (namespace prev) prev
+                                        (namespace k) k
+                                        :else prev))))
+                           (walk vv))
+                (sequential? v) (doseq [e v] (walk e))
+                :else nil))]
+      (walk x))
+    @m))
+
+(defn normalize-key-value
+  "A string :key value -> keyword: prefers the canonical keyword from a
+  `global-key-lookup` map (name -> kw, so namespaced keys match global-content
+  exactly) when the name is known there, else (keyword s) which still preserves
+  a \"ns/name\" namespace. Keywords and non-strings pass through untouched."
+  [lookup k]
+  (cond
+    (keyword? k) k
+    (string? k)  (let [s (if (s/starts-with? k ":") (subs k 1) k)]
+                   (or (get lookup s) (keyword s)))
+    :else k))
+
+(defn normalize-homebrew-key-values
+  "Recursively convert every string :key / \"key\" VALUE in a homebrew tree to
+  a keyword, so persisted homebrew (Datomic global-content / shared-custom /
+  user:<username>) and every API consumer — Transit included — see :key
+  consistently as keywords, matching the SRD. Map keys are a separate concern
+  (rekey-to-global on the server)."
+  [lookup x]
+  (cond
+    (map? x) (into {}
+                   (map (fn [[k v]]
+                          (if (and (or (= k :key) (= k "key")) (string? v))
+                            [k (normalize-key-value lookup v)]
+                            [k (normalize-homebrew-key-values lookup v)])))
+                   x)
+    (sequential? x) (mapv #(normalize-homebrew-key-values lookup %) x)
+    (set? x) (into #{} (map #(normalize-homebrew-key-values lookup %)) x)
+    :else x))
+
 ;; Display name with an obvious placeholder, not a blank: any unusable name ->
 ;; "[Unnamed feature]" (shown and sorted by), never a blank or a plausible-looking
 ;; coercion. Here a string IS expected, so a wrong-typed name is a real bug — dev

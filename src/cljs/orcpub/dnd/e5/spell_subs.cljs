@@ -37,8 +37,9 @@
 
 (reg-sub
  ::e5/plugins
- (fn [db _]
-   (get db :plugins)))
+ :<- [:plugins]
+ (fn [plugins _]
+   plugins))
 
 ;; Ephemeral overlay for a SHARED character being viewed: content that arrived
 ;; embedded in a share link (view-once) lives here, NOT in :plugins, so it is
@@ -927,8 +928,14 @@
  (fn [plugin-subclasses]
    (group-by :class plugin-subclasses)))
 
-(defn compare-keys [x y]
-  (compare (:key x) (:key y)))
+(defn compare-keys
+  "Type-safe comparator over :key: homebrew :key values can arrive as strings
+  (\"chromatic-orb\") while SRD uses keywords (:encode-thoughts); plain
+  `compare` on that mix throws \"Cannot compare ...\" and kills the
+  sorted-set-by below. `common/safe-compare` never throws and breaks ties by
+  pr-str so distinct keys never collapse."
+  [x y]
+  (common/safe-compare-keys (:key x) (:key y)))
 
 (reg-sub
  ::races5e/races
@@ -1006,14 +1013,14 @@
                                plugin-classes)]
      (vec
       (into
-       (sorted-set-by #(compare (::t/key %1) (::t/key %2)))
+       (sorted-set-by #(common/safe-compare-keys (::t/key %1) (::t/key %2)))
        (concat (reverse plugin-class-options) base-classes))))))
 
 (reg-sub
  ::classes5e/class-map
  :<- [::classes5e/classes]
  (fn [classes]
-   (common/map-by ::t/key classes)))
+   (common/index-by-key classes)))
 
 (reg-sub
  ::classes5e/class
@@ -1025,7 +1032,7 @@
  ::races5e/race-map
  :<- [::races5e/races]
  (fn [races]
-   (common/map-by-key races)))
+   (common/index-by-key races)))
 
 (reg-sub
  ::races5e/race
@@ -1073,7 +1080,7 @@
  ::spells5e/plugin-spells-map
  :<- [::spells5e/plugin-spells]
  (fn [plugin-spells _]
-   (common/map-by-key plugin-spells)))
+   (common/index-by-key plugin-spells)))
 
 (reg-sub
  ::monsters5e/plugin-monsters
@@ -1142,13 +1149,13 @@
  ::encounters5e/encounter-map
  :<- [::encounters5e/encounters]
  (fn [encounters]
-   (common/map-by-key encounters)))
+   (common/index-by-key encounters)))
 
 (reg-sub
  ::monsters5e/monster-map
  :<- [::monsters5e/monsters]
  (fn [monsters]
-   (common/map-by-key monsters)))
+   (common/index-by-key monsters)))
 
 (reg-sub
  ::monsters5e/monster
@@ -1235,11 +1242,10 @@
  ::spells5e/spells-map
  :<- [::spells5e/spells]
  (fn [spells]
-   (reduce
-    (fn [m {:keys [name key level] :as spell}]
-      (assoc m (or key (common/name-to-kw name)) spell))
-    {}
-    spells)))
+   ;; Indexed under EVERY comparable form of :key (raw, keyword, bare name
+   ;; string) so lookups hit whether the caller passes :chromatic-orb or
+   ;; "chromatic-orb" — homebrew loaded from JSON/localStorage has string keys.
+   (common/index-by-key spells)))
 
 (defn merge-spell-lists [& spell-lists]
   (apply

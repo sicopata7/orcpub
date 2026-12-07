@@ -679,12 +679,15 @@
     (let [custom-spells-map (common/map-by-key custom-spells)
           spells-map (merge spells/spell-map custom-spells-map)
           flat-spells (-> spells-known vals flatten)
+          ;; key->comparable-str: custom-spells can carry string :key values
+          ;; (homebrew over JSON) while SRD spells use keywords; plain compare
+          ;; on the mixed vector would throw ClassCastException on the JVM.
           sorted-spells (sort-by
                          (fn [{:keys [class key]}]
-                           [(if (keyword? class)
-                              (common/kw-to-name class)
-                              class)
-                            key])
+                           [(common/key->comparable-str (if (keyword? class)
+                                                          (common/kw-to-name class)
+                                                          class))
+                            (common/key->comparable-str key)])
                          flat-spells)
           parts (vec (partition-all 9 flat-spells))
           ;; Load the embedded fonts + build the memoized image embedder ONCE per
@@ -2442,19 +2445,34 @@
         entry (schema/find-global-homebrew db)
         shared-entry (schema/find-homebrew-by-key db schema/shared-homebrew-key)
         user-entry (schema/find-homebrew-by-key db (schema/user-homebrew-key username))
-        parsed (parse-homebrew-data (:orcpub.homebrew/data entry))
-        shared-parsed (parse-homebrew-data (:orcpub.homebrew/data shared-entry))
-        user-parsed (parse-homebrew-data (:orcpub.homebrew/data user-entry))
+        parsed-raw (parse-homebrew-data (:orcpub.homebrew/data entry))
+        shared-raw (parse-homebrew-data (:orcpub.homebrew/data shared-entry))
+        user-raw (parse-homebrew-data (:orcpub.homebrew/data user-entry))
+        lookup (common/global-key-lookup parsed-raw)
+        ;; Normalize string :key VALUES to keywords (left behind in Datomic by
+        ;; JSON PUTs / old tests) so every store and every Transit response is
+        ;; consistent with the SRD keyword keys.
+        parsed (common/normalize-homebrew-key-values lookup parsed-raw)
+        shared-parsed (common/normalize-homebrew-key-values lookup shared-raw)
+        user-parsed (common/normalize-homebrew-key-values lookup user-raw)
         merged (merge-with merge parsed shared-parsed user-parsed)
         cleaned (clean-homebrew-data merged)]
-    (when (and conn entry (not= cleaned parsed))
-      (try
-        @(d/transact conn [{:db/id (:db/id entry)
-                            :orcpub.homebrew/data (pr-str-full (clean-homebrew-data parsed))
-                            :orcpub.homebrew/updated-at (java.util.Date.)}])
-        (println "Cleaned contaminated global homebrew content (decode-error markers removed)")
-        (catch Exception e
-          (println "WARNING: could not persist cleaned homebrew data:" (.getMessage e)))))
+    ;; One-time self-healing migration: persist each store back to Datomic when
+    ;; its normalized/cleaned form actually changed (string :key -> keyword,
+    ;; decode-error markers removed).
+    (when conn
+      (doseq [[e before after] [[entry parsed-raw parsed]
+                                [shared-entry shared-raw shared-parsed]
+                                [user-entry user-raw user-parsed]]]
+        (when (and e (not= (clean-homebrew-data after) (clean-homebrew-data before)))
+          (try
+            @(d/transact conn [{:db/id (:db/id e)
+                                :orcpub.homebrew/data (pr-str-full (clean-homebrew-data after))
+                                :orcpub.homebrew/updated-at (java.util.Date.)}])
+            (println "Normalized homebrew store" (pr-str (:orcpub.homebrew/key e))
+                     "(cleaned markers / string :key values -> keywords)")
+            (catch Exception ex
+              (println "WARNING: could not persist normalized homebrew data:" (.getMessage ex)))))))
     (if (homebrew-accept-transit? request)
       (transit-json-response cleaned)
       {:status 200
@@ -2508,29 +2526,9 @@
         (keep (fn [[k v]] (when (not= (canon v) (canon (get global k))) [k v])))
         data))
 
-(defn- global-key-lookup
-  "Map (name kw) -> kw for every keyword key found recursively in `global`
-   (content types like :orcpub.dnd.e5/spells, item keys like :alert, fields...)."
-  [x]
-  (let [m (atom {})]
-    (letfn [(walk [v]
-              (cond
-                (map? v) (doseq [[k vv] v]
-                           (when (keyword? k)
-                             ;; preferir la keyword CON namespace (p.ej.
-                             ;; :orcpub.dnd.e5/spells sobre :spells)
-                             (swap! m update (name k)
-                                    (fn [prev]
-                                      (cond
-                                        (nil? prev) k
-                                        (namespace prev) prev
-                                        (namespace k) k
-                                        :else prev))))
-                           (walk vv))
-                (sequential? v) (doseq [e v] (walk e))
-                :else nil))]
-      (walk x))
-    @m))
+;; global-key-lookup / normalize-key-value / normalize-homebrew-key-values
+;; viven en orcpub.common (cljc) para poder reutilizarlos también desde
+;; orcpub.db.schema (sync-homebrew-dir!).
 
 (defn- rekey-to-global
   "JSON bodies lose keyword namespaces on the wire (the JSON encoder emits
@@ -2569,13 +2567,22 @@
    merged library (same negotiation as GET), 400 if the body is not a map."
   [{:keys [db conn identity json-params transit-params] :as request}]
   (let [global (parse-homebrew-data (:orcpub.homebrew/data (schema/find-global-homebrew db)))
+        lookup (common/global-key-lookup global)
         raw (or transit-params (some-> json-params denormalize-json-keys))
         ;; Los bodies JSON pierden el namespace de las keywords al serializar;
         ;; se re-colocan con las claves de global-content para que el diff
         ;; (y el almacenamiento) casen exactamente con la librería base.
-        data (clean-homebrew-data (if (and (map? raw) (nil? transit-params))
-                                    (rekey-to-global (global-key-lookup global) raw)
-                                    raw))
+        ;; normalize-homebrew-key-values convierte además los VALORES :key
+        ;; string (ej. "chromatic-orb") a keyword (:chromatic-orb), usando la
+        ;; keyword canónica de global-content cuando existe, para que en
+        ;; Datomic (shared-custom / user:<username>) todas las :key sean
+        ;; keywords consistentes con el SRD y global-content.
+        data (clean-homebrew-data
+              (common/normalize-homebrew-key-values
+               lookup
+               (if (and (map? raw) (nil? transit-params))
+                 (rekey-to-global lookup raw)
+                 raw)))
         username (:user identity)]
     (if-not (map? data)
       {:status 400

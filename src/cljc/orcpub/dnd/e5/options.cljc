@@ -639,7 +639,9 @@
 
 (defn bard-magical-secrets [spells-map min-level]
   (let [max-level (key (last (total-slots min-level 1)))
-        spells-by-level (group-by :level (vals spells-map))
+        ;; distinct: spells-map is indexed under every form of :key (keyword AND
+        ;; string), so vals would repeat homebrew spells loaded with string keys.
+        spells-by-level (group-by :level (distinct (vals spells-map)))
         filtered-spells-by-level (select-keys spells-by-level (range 0 (inc max-level)))]
     (t/selection-cfg
      {:name "Bard Magical Secrets"
@@ -2663,7 +2665,7 @@
       :prereqs prereqs
       :selections (map
                    (fn [selection]
-                     (update selection ::t/tags sets/union #{(:key cls) kw}))
+                     (update selection ::t/tags (fn [t] (sets/union (if (set? t) t (set t)) #{(:key cls) kw}))))
                    (concat
                     selections
                     level-selections
@@ -2848,7 +2850,7 @@
       :order i
       :selections (map
                    (fn [selection]
-                     (update selection ::t/tags sets/union #{:level level-kw}))
+                     (update selection ::t/tags (fn [t] (sets/union (if (set? t) t (set t)) #{:level level-kw}))))
                    (concat
                     (some-> levels (get i) :selections)
                     (some-> spellcasting-template :selections (get i))
@@ -2967,7 +2969,7 @@
       :prereqs multiclass-prereqs
       :selections (map
                    (fn [selection]
-                     (update selection ::t/tags sets/union #{kw}))
+                     (update selection ::t/tags (fn [t] (sets/union (if (set? t) t (set t)) #{kw}))))
                    (concat
                     selections
                     (when (seq tool-options)
@@ -3405,7 +3407,9 @@
    props))
 
 (defn feat-modifiers [key name description props ability-increases]
-  (let [without-saves (sets/intersection ability-increases
+  ;; ability-increases can arrive as a VECTOR from homebrew JSON ([:str :con]):
+  ;; coerce to set, otherwise clojure.set/intersection disjoins a PersistentVector.
+  (let [without-saves (sets/intersection (if (set? ability-increases) ability-increases (set ability-increases))
                                          (into #{} character/ability-keys))]
     (concat
      (plugin-modifiers props key)
@@ -3422,7 +3426,7 @@
         :description description})])))
 
 (defn feat-selections [language-map spells-map spell-lists proficiency-weapons props ability-increases]
-  (let [without-saves (sets/intersection ability-increases
+  (let [without-saves (sets/intersection (if (set? ability-increases) ability-increases (set ability-increases))
                                          (into #{} character/ability-keys))]
     (reduce
      (fn [selections [k v]]

@@ -34,6 +34,8 @@
             [orcpub.dnd.e5.skills :as skill5e]
             [orcpub.dnd.e5.events :as events5e]
             [orcpub.dnd.e5.db :as db]
+            [orcpub.dnd.e5.campaigns :as campaigns]
+            [orcpub.i18n :as i18n]
             [orcpub.dnd.e5.views :as views5e]
             [orcpub.dnd.e5.subs :as subs5e]
             [orcpub.route-map :as routes]
@@ -195,9 +197,10 @@
 (def levels-selection #(when (= :levels (::t/key %)) %))
 
 (defn class-option-display-name [name plugin-source show-suffix?]
-  (if (and show-suffix? plugin-source)
-    (str name " (" plugin-source ")")
-    name))
+  (let [name (i18n/by-name name)]
+    (if (and show-suffix? plugin-source)
+      (str name " (" plugin-source ")")
+      name)))
 
 (defn class-level-selector []
   (let [expanded? (r/atom false)]
@@ -362,7 +365,7 @@
 (def inventory-option-selected? (memoize inventory-option-selected-fn))
 
 (defn name-and-key [{:keys [:db/id ::t/name ::t/key]}]
-  {:name name
+  {:name (i18n/by-name name)
    :key (or key id)})
 
 ;;; selection creator for character builder
@@ -884,14 +887,16 @@
                                     "opacity-5")}
                      (ability-value (ability-increases k 0))]
                     [:div.f-s-16
-                     [:i.fa.fa-minus-circle.orange
+                     [:i.fa.fa-minus-circle.orange.pointer
                       {:class (when decrease-disabled? "opacity-5 cursor-disabled")
+                       :style {:color "#f0a100"}
                        :on-click (stop-prop-fn
                                   (fn []
                                     (when (not decrease-disabled?)
                                       (dispatch [:decrease-ability-value increases-path k]))))}]
-                     [:i.fa.fa-plus-circle.orange.m-l-5
+                     [:i.fa.fa-plus-circle.orange.m-l-5.pointer
                       {:class (when increase-disabled? "opacity-5 cursor-disabled")
+                       :style {:color "#f0a100"}
                        :on-click (stop-prop-fn
                                   (fn []
                                     (when (not increase-disabled?)
@@ -966,7 +971,7 @@
          ^{:key k}
          [:div.m-t-10.t-a-c
           (t5e/ability-icon k 24 theme)
-          [:div.uppercase (name k)]
+          [:div.uppercase (i18n/t :ability-abbrev k)]
           (ability-subtitle "base")])
        ability-keys))]))
 
@@ -1019,14 +1024,16 @@
               (ability-value (- v 8))
               [:div.f-s-11.f-w-b (str "(" (score-costs v) " pts)")]
               [:div.f-s-16
-               [:i.fa.fa-minus-circle.orange
+               [:i.fa.fa-minus-circle.orange.pointer
                 {:class (when decrease-disabled? "opacity-5 cursor-disabled")
+                 :style {:color "#f0a100"}
                  :on-click (stop-prop-fn
                             (fn [e]
                               (when (not decrease-disabled?)
                                 (set-abilities! (update abilities k dec)))))}]
-               [:i.fa.fa-plus-circle.orange.m-l-5
+               [:i.fa.fa-plus-circle.orange.m-l-5.pointer
                 {:class (when increase-disabled? "opacity-5 cursor-disabled")
+                 :style {:color "#f0a100"}
                  :on-click (stop-prop-fn
                             (fn [_]
                               (when (not increase-disabled?) (set-abilities! (update abilities k inc)))))}]]]))
@@ -1412,7 +1419,7 @@
   (let [num-selections (count selections)]
     (when @(subscribe [::char5e/levels])
       [selection-section-base
-       {:name "Hit Points"
+       {:name (i18n/t-label :ui :hit-points "Hit Points")
         :hide-lock? true
         :hide-homebrew? true
         :min (when (pos? num-selections) num-selections)
@@ -1443,7 +1450,7 @@
 #_(defn feats-editor [{:keys [built-template option-paths selections]}]
   [:div
    [:div.m-l-5
-    [:div (selection-section-title "Feats")]
+    [:div (selection-section-title (i18n/t-label :ui :feats "Feats"))]
     [:div
      (doall
       (map
@@ -1512,14 +1519,14 @@
                  "CLICK HERE TO ADD A SUBCLASS"]]]))
 
 (def pages
-  [{:name "Race"
+  [{:name (i18n/t-label :ui :race "Race")
     :icon "woman-elf-face"
     :tags #{:race :subrace}
     :components [add-race-component]}
    {:name "Class / Level"
     :icon "mounted-knight"
     :tags #{:class :subclass}
-    :ui-fns [{:key :class :title "Class / Level" :ui-fn class-levels-selector}
+    :ui-fns [{:key :class :title (i18n/t-label :ui :class-level "Class / Level") :ui-fn class-levels-selector}
              {:key :hit-points :group? true :ui-fn hit-points-editor}]
     :components [add-subclass-component]}
    {:name "Ability Scores / Feats"
@@ -1528,21 +1535,21 @@
     :ui-fns [{:key :ability-scores :group? true :ui-fn abilities-editor}
              #_{:key :feats :group? true :ui-fn feats-editor}]
     :components [add-feat-component]}
-   {:name "Background"
+   {:name (i18n/t-label :ui :background "Background")
     :icon "ages"
     :tags #{:background}
     :components [add-background-component]}
-   {:name "Proficiencies"
+   {:name (i18n/t-label :ui :proficiencies "Proficiencies")
     :icon "juggler"
     :tags #{:profs}
     ;;:ui-fns [{:key :skill-proficiency :ui-fn skills-selector}]
     }
-   {:name "Spells"
+   {:name (i18n/t-label :ui :spells "Spells")
     :icon "spell-book"
     :tags #{:spells}
     :components [known-mode-info
                  add-spell-component]}
-   {:name "Equipment"
+   {:name (i18n/t-label :ui :equipment "Equipment")
     :icon "backpack"
     :tags #{:equipment :starting-equipment}
     :ui-fns (letfn [(select-selection [v] (select-keys v [:selection]))]
@@ -1613,7 +1620,7 @@
       [:div.m-b-20
        [:div.flex.align-items-c
         (views5e/svg-icon "bookshelf" 36)
-        (selection-section-title "Option Sources")
+        (selection-section-title (i18n/t-label :ui :option-sources "Option Sources"))
         [expand-button "collapse" "select sources" expanded?]]
        (if @expanded?
          [:div
@@ -1651,12 +1658,12 @@
   (juxt ::t/order ::t/name ::entity/path))
 
 (defn compare-selections [s1 s2]
-  (< (selection-order-title s1)
-     (selection-order-title s2)))
+  (common/safe-compare-seq (selection-order-title s1)
+                           (selection-order-title s2)))
 
 (defn compare-paths [s1 s2]
-  (< (::entity/path s1)
-     (::entity/path s2)))
+  (common/safe-compare-seq (::entity/path s1)
+                           (::entity/path s2)))
 
 (defn sorted-selection-set [selections]
   (into (sorted-set-by compare-paths) selections))
@@ -1706,8 +1713,8 @@
                                     (matches-non-group-fn key)
                                     final-selections)]))
                               ui-fns)
-            non-ui-fn-selections (sets/difference (sorted-selection-set final-selections)
-                                                  (sorted-selection-set ui-fn-selections))]
+            non-ui-fn-selections (sets/difference (set (sorted-selection-set final-selections))
+                                                  (set (sorted-selection-set ui-fn-selections)))]
         [:div.p-5
          [:div
           (doall
@@ -1791,15 +1798,52 @@
   (dispatch [:loaded-faction-image]))
 
 (defn description-fields []
-  (let [entity-values @(subscribe [:entity-values])
-        built-char @(subscribe [:built-character])
-        image-url @(subscribe [::char5e/image-url])
-        image-url-failed @(subscribe [::char5e/image-url-failed])
-        faction-image-url @(subscribe [::char5e/faction-image-url])
-        faction-image-url-failed @(subscribe [::char5e/faction-image-url-failed])]
+  (let [;; Defensive deref (two-step) on EVERY subscription: in re-frame 1.4.4
+        ;; (subscribe [:keyword/no-registrada]) returns `undefined` (it only
+        ;; logs "no subscription handler registered ... Returning a nil
+        ;; subscription"), and @undefined throws
+        ;; "IDeref.-deref defined for type undefined", crashing the whole
+        ;; Description tab. With (when sub @sub) an unregistered/not-ready sub
+        ;; simply yields nil instead of throwing.
+        entity-values-sub (subscribe [:entity-values])
+        entity-values (when entity-values-sub @entity-values-sub)
+        built-char-sub (subscribe [:built-character])
+        built-char (when built-char-sub @built-char-sub)
+        image-url-sub (subscribe [::char5e/image-url])
+        image-url (when image-url-sub @image-url-sub)
+        image-url-failed-sub (subscribe [::char5e/image-url-failed])
+        image-url-failed (when image-url-failed-sub @image-url-failed-sub)
+        faction-image-url-sub (subscribe [::char5e/faction-image-url])
+        faction-image-url (when faction-image-url-sub @faction-image-url-sub)
+        faction-image-url-failed-sub (subscribe [::char5e/faction-image-url-failed])
+        faction-image-url-failed (when faction-image-url-failed-sub @faction-image-url-failed-sub)
+        role-sub (subscribe [:user-role])
+        role (when role-sub @role-sub)
+        username-sub (subscribe [:username])
+        username (when username-sub @username-sub)
+        is-dm? (= "DM" (some-> role name))
+        ;; OJO: deben ser keywords con alias (::campaigns/...), no vars:
+        ;; [campaigns/users-list] sin :: resuelve a una var no declarada
+        ;; (undefined) y @(subscribe [undefined]) lanza
+        ;; "IDeref.-deref defined for type undefined" en re-frame 1.4.4.
+        users-sub (subscribe [::campaigns/users-list])
+        users (when users-sub @users-sub)
+        dms-sub (subscribe [::campaigns/dms-list])
+        dms (when dms-sub @dms-sub)
+        my-campaigns-sub (subscribe [::campaigns/visible-campaigns])
+        my-campaigns (when my-campaigns-sub @my-campaigns-sub)
+        player-val (get entity-values :orcpub.character/player)
+        dm-val (get entity-values :orcpub.character/dm)
+        campaign-val (get entity-values :orcpub.character/campaign-id)
+        ;; REGLA CONDICIONAL de :dm: el DM (rol) edita siempre (incluido
+        ;; vaciarlo); el Jugador solo puede elegir DM mientras el campo este
+        ;; vacio — una vez asignado en BD, el backend lo blinda y aqui queda
+        ;; deshabilitado.
+        dm-locked? (and (not is-dm?) (not (s/blank? (str dm-val))))
+        dm-editable? (not dm-locked?)]
     [:div.flex-grow-1
      [:div.m-t-5
-      [:span.personality-label.f-s-18 "Character Name"]
+      [:span.personality-label.f-s-18 (i18n/t-label :ui :character-name "Character Name")]
       [:div.flex.align-items-c
        [character-input entity-values ::char5e/character-name]
        [:button.form-button.p-10.m-t-5.m-l-5
@@ -1807,17 +1851,85 @@
         [:i.fa.fa-random.main-text-color.f-s-16]]]]
      [:div.flex.justify-cont-s-b
       [:div.field.flex-grow-1.m-r-2
-       [:span.personality-label.f-s-18 "Player Name"]
+       [:span.personality-label.f-s-18 (i18n/t-label :ui :player-name "Player Name")]
        [character-input entity-values ::char5e/player-name]]
       [:div.field.flex-grow-1.m-l-2
-       [:span.personality-label.f-s-18 "Experience Points"]
+       [:span.personality-label.f-s-18 (i18n/t-label :ui :experience-points "Experience Points")]
        [character-input entity-values ::char5e/xps nil nil :number]]]
+     ;; Jugador / DM / Campana (RBAC). These live in ::entity/values as
+     ;; :orcpub.character/{player,dm,campaign-id} and are persisted with the
+     ;; ficha; the backend enforces them again on save.
      [:div.flex.justify-cont-s-b
       [:div.field.flex-grow-1.m-r-2
-       [:span.personality-label.f-s-18 "Age"]
+       [:span.personality-label.f-s-18 (i18n/t-label :ui :player "Jugador")]
+       (if is-dm?
+         ;; DM: dropdown with all registered users (GET /api/users)
+         [:select.input.w-100-p
+          {:value (or player-val "")
+           :on-change #(dispatch [:update-value-field :orcpub.character/player (.. % -target -value)])}
+          (cons [:option {:value ""} (i18n/t-label :ui :unassigned "-- sin asignar --")]
+                (map (fn [u]
+                       ^{:key (:username u)}
+                       [:option {:value (:username u)} (:username u)])
+                     users))]
+         ;; Jugador: always his own username, read-only (backend forces it too)
+         [:input.input.w-100-p
+          {:value (or player-val username "")
+           :read-only true
+           :disabled true
+           :title "El jugador siempre es tu propio usuario"}])]
+      [:div.field.flex-grow-1.m-l-2.m-r-2
+       [:span.personality-label.f-s-18 "DM"]
+       (if dm-editable?
+         ;; El desplegable DM usa SIEMPRE ::campaigns/dms-list (GET /api/dms: solo rol DM/Admin), nunca users.
+         ;; La opcion vacia permite dejarlo sin asignar.
+         [:select.input.w-100-p
+          {:value (or dm-val "")
+           :on-change #(dispatch [:update-value-field :orcpub.character/dm (.. % -target -value)])}
+          (cons [:option {:value ""} (i18n/t-label :ui :unassigned "-- sin asignar --")]
+                (map (fn [u]
+                       ^{:key (:username u)}
+                       [:option {:value (:username u)} (:username u)])
+                     dms))]
+         ;; :dm ya asignado en BD: bloqueado para el Jugador (el backend
+         ;; tambien lo blinda al guardar; solo ese DM puede liberarlo).
+         [:input.input.w-100-p
+          {:value (or dm-val "")
+           :read-only true
+           :disabled true
+           :title "El DM ya está asignado: solo ese DM puede cambiarlo o dejarlo sin asignar"}])]
+      [:div.field.flex-grow-1.m-l-2
+       [:span.personality-label.f-s-18 (i18n/t-label :ui :campaign "Campaña")]
+       (if is-dm?
+         ;; DM: puede elegir la campana (el DM se rellena automaticamente)
+         [:select.input.w-100-p
+          {:value (or campaign-val "")
+           :on-change (fn [e]
+                        (let [v (.. e -target -value)
+                              c (some (fn [c] (when (= (:id c) v) c)) my-campaigns)]
+                          (dispatch [:update-value-field :orcpub.character/campaign-id v])
+                          ;; DM se rellena automaticamente con el de la campana
+                          (dispatch [:update-value-field :orcpub.character/dm (if c (:dm c) "")])))}
+          (cons [:option {:value ""} (i18n/t-label :ui :none "Ninguna")]
+                (map (fn [c]
+                       ^{:key (:id c)}
+                       [:option {:value (:id c)} (:name c)])
+                     my-campaigns))]
+         ;; Jugador: la campana solo la asigna el DM (el backend la blinda al
+         ;; guardar); aqui se muestra solo lectura con el valor actual.
+         [:input.input.w-100-p
+          {:value (or (some (fn [c] (when (= (:id c) campaign-val) (:name c))) my-campaigns)
+                      campaign-val
+                      (i18n/t-label :ui :none "Ninguna"))
+           :read-only true
+           :disabled true
+           :title "La campaña solo puede asignarla el DM"}])]]
+     [:div.flex.justify-cont-s-b
+      [:div.field.flex-grow-1.m-r-2
+       [:span.personality-label.f-s-18 (i18n/t-label :ui :age "Age")]
        [character-input entity-values ::char5e/age]]
       [:div.field.flex-grow-1.m-l-2.m-r-2
-       [:span.personality-label.f-s-18 "Sex"]
+       [:span.personality-label.f-s-18 (i18n/t-label :ui :sex "Sex")]
        [character-input entity-values ::char5e/sex]]
       [:div.field.flex-grow-1.m-l-2.m-r-2
        [:span.personality-label.f-s-18 "Height"]
@@ -1895,8 +2007,8 @@
      [:div.flex-grow-1.flex.p-l-10.p-t-10
       [:div.w-100-p
        [:div.builder-tabs
-        [builder-tab "Options" :options current-tab]
-        [builder-tab "Description" :description current-tab]
+        [builder-tab (i18n/t-label :ui :options "Options") :options current-tab]
+        [builder-tab (i18n/t-label :ui :description "Description") :description current-tab]
         [builder-tab "Details" :details current-tab]]
        (case current-tab
          :options [new-options-column 1]
@@ -1910,8 +2022,8 @@
      [:div.flex-grow-1.flex.p-l-10.p-t-10
       [:div.w-50-p
        [:div.builder-tabs
-        [builder-tab "Options" :options current-tab]
-        [builder-tab "Description" :details current-tab]]
+        [builder-tab (i18n/t-label :ui :options "Options") :options current-tab]
+        [builder-tab (i18n/t-label :ui :description "Description") :details current-tab]]
        (if (= current-tab :options)
          [new-options-column (if (= device-type :desktop) 2 1)]
          [description-fields])]
@@ -2093,9 +2205,10 @@
 
 (defn load-character-page-fn [id]
   (fn [_]
-    (let [char-page-path (routes/path-for routes/dnd-e5-char-page-route :id id)
-          char-page-route (routes/match-route char-page-path)]
-      (dispatch [:route char-page-route]))))
+    (let [char-page-path (routes/safe-path-for routes/dnd-e5-char-page-route :id id)
+          char-page-route (when char-page-path (routes/match-route char-page-path))]
+      (when char-page-route
+        (dispatch [:route char-page-route])))))
 
 (def load-character-page (memoize load-character-page-fn))
 
@@ -2133,7 +2246,7 @@
         (vec (integrations/share-links character-id @(subscribe [::char5e/character-name character-id])))
         [])
       (remove nil?
-       [{:title "Random"
+       [{:title (i18n/t-label :ui :random "Random")
          :icon "random"
          :on-click (confirm-handler
                     character-changed?
@@ -2141,14 +2254,14 @@
                      :question "You have unsaved changes, are you sure you want to discard them and generate a random character?"
                      :pre set-loading
                      :event [:random-character character built-template locked-components]})}
-        {:title "New"
+        {:title (i18n/t-label :ui :new "New")
          :icon "plus"
          :on-click (confirm-handler
                     character-changed?
                     {:confirm-button-text "CREATE NEW CHARACTER"
                      :question "You have unsaved changes, are you sure you want to discard them and create a new character?"
                      :event [:reset-character]})}
-        {:title "Clone"
+        {:title (i18n/t-label :ui :clone "Clone")
          :icon "clone"
          :on-click (confirm-handler
                     character-changed?
@@ -2156,16 +2269,16 @@
                      :question "You have unsaved changes, are you sure you want to discard them and clone this character? The new character will have the unsaved changes, the original will not."
                      :event [::char5e/clone-character]})}
         {:title (if (:db/id character)
-                  "Save"
-                  "Save New Character")
+                  (i18n/t-label :ui :save "Save")
+                  (i18n/t-label :ui :save-new-character "Save New Character"))
          :icon "save"
          :style (when character-changed? unsaved-button-style)
          :on-click #(save-character built-char)}
         (when (:db/id character)
-          {:title "View"
+          {:title (i18n/t-label :ui :view "View")
            :icon "eye"
            :on-click (load-character-page (:db/id character))})
-        {:title "Export"
+        {:title (i18n/t-label :ui :export "Export")
          :icon "download"
          :on-click (views5e/make-print-handler (:db/id character) built-char)}]))
      [:div

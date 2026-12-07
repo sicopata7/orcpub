@@ -2431,7 +2431,7 @@
                                (toggle-spell-expanded! expanded-spells k)
                                prepare-spell-count
                                prepared-spell-count))))
-              (sort-by :key spells))))]]]))))
+              (sort-by (comp common/key->comparable-str :key) spells))))]]]))))
 
 (defn toggle-hide-unprepared-fn [hide-unprepared?]
   #(swap! hide-unprepared? not))
@@ -6034,7 +6034,7 @@
   (let [spells @(subscribe [::spells/spells-for-level (or (:level spell-cfg) 0)])
         spells-map @(subscribe [::spells/spells-map])
         spell-kw (get spell-cfg :key)
-        spell (get spells-map spell-kw)]
+        spell (common/lookup-by-key spells-map spell-kw)]
     [:div.flex
      [:div
       [labeled-dropdown

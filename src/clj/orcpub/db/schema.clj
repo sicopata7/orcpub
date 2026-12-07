@@ -14,7 +14,8 @@
             [orcpub.dnd.e5.weapons :as weapon5e]
             [orcpub.dnd.e5.spells :as spells5e]
             [orcpub.dnd.e5.common :as common5e]
-            [orcpub.dnd.e5.character.equipment :as char-equip-5e]))
+            [orcpub.dnd.e5.character.equipment :as char-equip-5e]
+            [orcpub.common :as common]))
 
 (defn string-prop [key]
   {:db/ident key
@@ -653,7 +654,12 @@
           existing-entry (find-global-homebrew db)
           existing (parse-orcbrew-text (:orcpub.homebrew/data existing-entry))
           existing (if (map? existing) existing {})
-          merged (merge-with merge existing from-dir)
+          ;; Normalize string :key VALUES to keywords (JSON-fallback .orcbrew
+          ;; files and old web PUTs can carry them) so global-content stores
+          ;; :key consistently as keywords, matching the SRD.
+          merged (common/normalize-homebrew-key-values
+                  (common/global-key-lookup existing)
+                  (merge-with merge existing from-dir))
           changed? (or (nil? existing-entry) (not= merged existing))]
       (when changed?
         @(d/transact conn [(cond-> {:orcpub.homebrew/data (pr-str-full merged)

@@ -226,8 +226,10 @@
 ;;============== topo sort ===============
 
 (defn without
-  "Returns set s with x removed."
-  [s x] (difference s #{x}))
+  "Returns set s with x removed. Coerces a non-set s (homebrew data can carry a
+  deps VECTOR, e.g. [:str :con]) to a set first, so clojure.set/difference never
+  throws \"No protocol method ISet.-disjoin ... PersistentVector\"."
+  [s x] (difference (if (set? s) s (set s)) #{x}))
 
 (defn take-1
   "Returns the pair [element, s'] where s' is set s with element removed."
@@ -240,14 +242,16 @@
   edges, where g is a map of nodes to sets of nodes."
   [g]
   (let [nodes (set (keys g))
-        have-incoming (apply union (vals g))]
+        ;; coerce non-set edge values (vectors from homebrew) to sets so
+        ;; difference never disjoins a PersistentVector
+        have-incoming (apply union (map #(if (set? %) % (set %)) (vals g)))]
     (difference nodes have-incoming)))
 
 (defn normalize
   "Returns g with empty outgoing edges added for nodes with incoming
   edges only.  Example: {:a #{:b}} => {:a #{:b}, :b #{}}"
   [g]
-  (let [have-incoming (apply union (vals g))]
+  (let [have-incoming (apply union (map #(if (set? %) % (set %)) (vals g)))]
     (reduce #(if (get % %2) % (assoc % %2 #{})) g have-incoming)))
 
 (defn kahn-sort
@@ -428,7 +432,7 @@
        ::t/max (when (every? ::t/max selections) (apply + (map ::t/max selections)))
        ::t/options (into
                     (sorted-set-by
-                     #(compare (::t/key %) (::t/key %2)))
+                     #(common/safe-compare-keys (::t/key %) (::t/key %2)))
                     (apply concat (map selection-options selections)))))))
 
 (defn combine-selections [selections]
@@ -599,13 +603,18 @@
         deps (reduce
               (fn [m {:keys [::mods/key ::mods/deps]}]
                 (if (seq deps)
-                  (update m key union deps)
+                  ;; coerce vector deps to sets: (union nil [:str :con]) would
+                  ;; leave a VECTOR as the graph value and kahn-sort's
+                  ;; difference would then disjoin a PersistentVector.
+                  (update m key union (if (set? deps) deps (set deps)))
                   m))
               {}
               modifiers)
         base (merge (::t/base template)
                     (::values raw-entity))
-        base-deps (::es/deps base)
+        base-deps (into {}
+                        (map (fn [[k v]] [k (if (set? v) v (set v))]))
+                        (::es/deps base))
         all-deps (merge-with union deps base-deps)
         mod-order (rseq (kahn-sort all-deps))
         ordered-mods (order-modifiers modifiers mod-order)]
