@@ -1272,7 +1272,7 @@
   [:div.white
    [:span.f-s-24.f-w-b (:name result)]
    [:div
-    [:span.f-s-14.opacity-5.i (s/join " " (map (fn [k] (when k (name k))) [sex race subrace]))]]])
+    [:span.f-s-14.opacity-5.i (s/join " " (map common/safe-name-str [sex race subrace]))]]])
 
 (defn tavern-name-result [name]
   [:span.f-s-24.f-w-b.white name])
@@ -1417,15 +1417,21 @@
      (when condition-immunities (spell-field "Condition Immunities" condition-immunities))
      (when senses (spell-field "Senses" senses))
      (when languages (spell-field "Languages" languages))
-     (when challenge (spell-field "Challenge" (str
-                                             (case challenge
-                                               0.125 "1/8"
-                                               0.25 "1/4"
-                                               0.5 "1/2"
-                                               challenge)
-                                             " ("
-                                             (monsters/challenge-ratings challenge)
-                                             " XP)")))
+     (when challenge
+       ;; challenge puede ser numero (0.25), string ("1/4") o nil desde
+       ;; homebrew: normalizar a numero para etiqueta y XP sin "Cannot compare".
+       (let [cn (monsters/cr->num challenge)]
+         (spell-field "Challenge" (str
+                                   (cond
+                                     (= cn 0.125) "1/8"
+                                     (= cn 0.25) "1/4"
+                                     (= cn 0.5) "1/2"
+                                     :else (str challenge))
+                                   " ("
+                                   (or (monsters/challenge-ratings cn)
+                                       (monsters/challenge-ratings challenge)
+                                       0)
+                                   " XP)"))))
      (when traits
        [:div.m-t-20
         (doall
@@ -6832,8 +6838,9 @@
                    {:title (name kw)
                     :value (name kw)})
                  ["small" "medium" "large"])
-         :value (name (or (get subrace :size)
-                          (get race :size)))
+         :value (common/safe-name-str (or (get subrace :size)
+                                          (get race :size)
+                                          :medium))
          :on-change #(dispatch [::races/set-subrace-prop :size (keyword %)])}]]
       [:div.m-r-5
        [labeled-dropdown
@@ -6952,7 +6959,7 @@
                    {:title (name kw)
                     :value (name kw)})
                  ["small" "medium" "large"])
-         :value (common/safe-name (get race :size :medium))
+         :value (common/safe-name-str (get race :size :medium))
          :on-change #(dispatch [::races/set-race-prop :size (keyword %)])}]]
       [:div.m-r-5
        [labeled-dropdown
@@ -8165,7 +8172,7 @@
           {:items (map
                    (fn [rarity]
                      {:value rarity
-                      :title (clojure.core/name rarity)})
+                      :title (common/safe-name-str rarity)})
                    item-rarities)
            :value rarity
            :on-change #(dispatch [::mi/set-item-rarity %])}]])]]

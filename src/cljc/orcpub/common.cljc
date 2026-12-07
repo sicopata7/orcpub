@@ -498,6 +498,57 @@
    {}
    values))
 
+;; ---------------------------------------------------------------------------
+;; Type-tolerant normalization helpers. Homebrew/SRD data mixed with JSON/Transit
+;; can carry attribute values as keywords (:medium), strings ("Medium" /
+;; "Mediano"), numbers (CR 0.25) or nil. These helpers compare/render such
+;; values WITHOUT ever invoking a value as a function (the classic CLJS
+;; "x.call is not a function") and without `name` throwing on nil/numbers.
+;; ---------------------------------------------------------------------------
+
+(defn norm-kw
+  "Normalizes any value to a lowercase dash-separated keyword for tolerant
+  comparisons: :medium, \"Medium\" and \"medium\" all become :medium.
+  nil -> nil. Never throws."
+  [x]
+  (when (some? x)
+    (keyword (s/lower-case (s/replace (str x) #"\s+" "-")))))
+
+(defn safe-name-str
+  "`name` that never throws: keyword -> name, string -> as-is, nil -> \"\",
+  anything else -> (str x). Use it everywhere `(name x)` could receive a
+  nil or a number (e.g. CR 0.25, level 1) from homebrew JSON."
+  [x]
+  (cond
+    (nil? x)     ""
+    (keyword? x) (name x)
+    (string? x)  x
+    :else        (str x)))
+
+(defn contains-normalized?
+  "Tolerant `contains?`: true when some element of `coll` normalizes equal to
+  `v` (so :medium matches \"Medium\"). Never calls `coll` or `v` as a function;
+  nil coll -> false."
+  [coll v]
+  (let [nv (norm-kw v)]
+    (boolean
+     (and nv
+          (some (fn [e] (= nv (norm-kw e))) (or coll #{}))))))
+
+(defn hidden-entries
+  "Normalizes a filter-state value into the set of normalized keys that are
+  hidden (truthy): accepts a map {k true/false} (re-frame filter maps), a set
+  or a vector (homebrew JSON). nil -> #{}."
+  [x]
+  (cond
+    (map? x)      (into #{}
+                        (comp (filter val) (map key) (map norm-kw) (remove nil?))
+                        x)
+    (nil? x)      #{}
+    (coll? x)     (into #{} (comp (map norm-kw) (remove nil?)) x)
+    :else         #{}))
+
+
 (defn global-key-lookup
   "Map (name kw) -> kw for every keyword key found recursively in `x` (content
   types like :orcpub.dnd.e5/spells, item keys like :alert, fields...). Prefers

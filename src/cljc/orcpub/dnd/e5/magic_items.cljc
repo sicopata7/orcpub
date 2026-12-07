@@ -2962,16 +2962,18 @@ The boots regain 2 hours of flying capability for every 12 hours they aren’t i
   true)
 
 (defn types-fn [types]
+  ;; `types` puede llegar como vector desde homebrew JSON: no invocarlo como
+  ;; función (vector.call no existe); comparar normalizado en su lugar.
   (fn [{:keys [type]}]
-    (types type)))
+    (common/contains-normalized? types type)))
 
 (defn subtypes-fn [subtypes]
   (fn [{:keys [::weapons5e/subtype]}]
-    (subtypes subtype)))
+    (common/contains-normalized? subtypes subtype)))
 
 (defn keys-fn [keys]
   (fn [item]
-    (keys (:key item))))
+    (common/contains-normalized? keys (:key item))))
 
 (defn make-base-weapon-fn [item-subtype subtypes]
   (let [subtypes-set (into #{}

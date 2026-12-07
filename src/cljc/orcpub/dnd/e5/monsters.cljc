@@ -2,6 +2,7 @@
   (:require #?(:clj [clojure.spec.alpha :as spec])
             #?(:cljs [cljs.spec.alpha :as spec])
             [orcpub.common :as common :refer [name-to-kw]]
+            [orcpub.i18n :as i18n]
             [clojure.string :as s]))
 
 (spec/def ::name (spec/and string? common/starts-with-letter?))
@@ -14,15 +15,46 @@
                                   :opt-un [::modifier]))
 (spec/def ::homebrew-monster (spec/keys :req-un [::name ::key ::option-pack ::hit-points]))
 
+(defn- str->double
+  "Parsea un string a double sin lanzar; nil si no es numérico."
+  [s]
+  #?(:cljs (let [n (js/parseFloat s)]
+             (when-not (js/isNaN n) n))
+     :clj  (try (Double/parseDouble s) (catch Exception _ nil))))
+
+(defn cr->num
+  "Convierte un valor de desafío a número para ordenar/comparar sin
+  \"Cannot compare\": acepta número (0.25), string (\"1/4\", \"10\"), keyword o
+  nil. Devuelve nil si no se puede parsear."
+  [cr]
+  (cond
+    (number? cr) cr
+    (string? cr) (let [parts (s/split (s/trim cr) #"/")]
+                   (if (= 2 (count parts))
+                     (let [a (str->double (first parts))
+                           b (str->double (second parts))]
+                       (if (and a b (not (zero? b))) (/ a b) nil))
+                     (str->double cr)))
+    :else nil))
+
 (defn monster-subheader
   ([size type subtypes alignment]
-   (str (when size (common/safe-capitalize-kw size))
-        " "
-        (common/kw-to-name type)
-        (when (seq subtypes)
-          (str " (" (s/join ", " (map common/kw-to-name subtypes)) ")"))
-        ", "
-        alignment))
+   ;; Normaliza size/type/subtypes/alignment (keyword, string EN/ES, nil) antes
+   ;; de renderizar: nunca invoca un valor como función ni llama a `name` sobre
+   ;; nil/números (evita "size.call is not a function" y "Doesn't support name").
+   (let [size-k  (common/norm-kw size)
+         type-k  (common/norm-kw type)
+         subs    (into [] (comp (map common/norm-kw) (remove nil?)) subtypes)
+         align-k (common/norm-kw alignment)]
+     (str (when size-k
+            (str (i18n/t-label :sizes size-k (common/safe-capitalize-kw size-k)) " "))
+          (when type-k
+            (str (i18n/by-name (or (common/kw-to-name type-k) (str type-k)))
+                 (when (seq subs)
+                   (str " (" (s/join ", " (map #(i18n/by-name (or (common/kw-to-name %) (str %))) subs)) ")"))))
+          (when align-k
+            (str (when (or size-k type-k) ", ")
+                 (i18n/t-label :alignments align-k (str alignment)))))))
   ([{:keys [size type subtypes alignment]}]
    (monster-subheader size type subtypes alignment)))
 

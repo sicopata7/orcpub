@@ -1169,27 +1169,43 @@
  :<- [::char5e/monster-sort-criteria]
  :<- [::char5e/monster-sort-direction]
  (fn [[monsters sort-criteria sort-direction]]
-   (let [comparator (if (= sort-direction "asc") compare #(compare %2 %1))]
+   ;; safe-compare nunca lanza "Cannot compare X to Y" con CRs mezclados
+   ;; (número 10 vs string "1/4" vs nil) ni nombres nil; cr->num normaliza
+   ;; "1/4" -> 0.25 para ordenar por VD de forma numérica.
+   (let [comparator (if (= sort-direction "asc") common/safe-compare #(common/safe-compare %2 %1))]
      (case sort-criteria
-       "name" (sort-by :name comparator monsters)
-       "cr" (sort-by :challenge comparator monsters)))))
+       "cr" (sort-by (fn [m] (or (monsters5e/cr->num (:challenge m)) -1)) comparator monsters)
+       (sort-by (comp common/key->comparable-str :name) comparator monsters)))))
 
 (defn all-subtypes-removed? [subtypes hidden-subtypes]
-  (and (seq subtypes)
-       (seq hidden-subtypes)
-       (->> subtypes
-            (remove
-              hidden-subtypes)
-            empty?)))
+  ;; hidden-subtypes puede ser un mapa {k true/false} del estado, un set o un
+  ;; vector (homebrew JSON): NUNCA se invoca como función — se normaliza a un
+  ;; set de keywords y se compara con remove sobre valores normalizados.
+  (let [hidden (common/hidden-entries hidden-subtypes)
+        subs   (into #{} (comp (map common/norm-kw) (remove nil?)) (or subtypes #{}))]
+    (and (seq subs)
+         (seq hidden)
+         (empty? (remove hidden subs)))))
+
+(defn- monster-filter-hidden?
+  "True si el valor `value` del filtro `filter-k` está oculto en el estado.
+  Tolera que el mapa de filtros tenga claves keyword o string y que el valor
+  del monstruo sea keyword, string o nil — sin invocar nada como función
+  (evita el \"size.call is not a function\" cuando size/type llegan como
+  string desde homebrew JSON)."
+  [monster-filters filter-k value]
+  (contains? (common/hidden-entries (get monster-filters filter-k))
+             (common/norm-kw value)))
 
 (defn filter-monsters [monsters filter-text monster-filters]
-  (let [lower-case-filter-text (s/lower-case filter-text)]
+  (let [text (str (or filter-text ""))
+        lower-case-filter-text (s/lower-case text)]
     (filter
       (fn [{:keys [name type subtypes size]}]
-        (and (or (< (count filter-text) 3)
-                 (s/includes? (s/lower-case name) lower-case-filter-text))
-             (not (or (-> monster-filters :size size)
-                      (-> monster-filters :type type)
+        (and (or (< (count text) 3)
+                 (s/includes? (s/lower-case (str (or name ""))) lower-case-filter-text))
+             (not (or (monster-filter-hidden? monster-filters :size size)
+                      (monster-filter-hidden? monster-filters :type type)
                       (all-subtypes-removed? subtypes (:subtype monster-filters))))))
       monsters)))
 
