@@ -825,6 +825,13 @@
    ::char5e/wielded-shield char5e/wielded-shield
    ::char5e/attuned-magic-items char5e/attuned-magic-items})
 
+;; Estado de la subida de imagen de personaje (:uploading | :error | nil) —
+;; vive en el nivel raiz de app-db, no en el built-char.
+(reg-sub
+ ::char5e/image-upload-state
+ (fn [db _]
+   (::char5e/image-upload-state db)))
+
 (doseq [[sub-key char-fn] character-subs]
   (reg-sub
    sub-key

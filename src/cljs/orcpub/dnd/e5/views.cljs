@@ -2344,7 +2344,7 @@
                          (dispatch [::char/toggle-spell-prepared id class key]))
                        (.stopPropagation e))}
           (let [selected? (or always-prepared?
-                              (get-in prepared-spells-by-class [class key]))]
+                              (char/prepared-spell-in? (get prepared-spells-by-class class) key))]
             (comps/checkbox
              selected?
              (and (not selected?)
@@ -2670,12 +2670,16 @@
                 (fn [{{:keys [units amount]} :frequency :as action}]
                   ;; show (and key/sort by) the safe display name: an obvious
                   ;; "[Unnamed feature]" placeholder instead of a blank when missing.
-                  (let [nm (common/feature-name action)]
+                  (let [nm0 (common/feature-name action)
+                        fk (common/name-to-kw nm0)
+                        nm (i18n/feature-label fk nm0)
+                        desc (or (i18n/feature-text fk nm0)
+                                 (common/sentensize (disp/action-description action)))]
                     ^{:key action}
                     [render-guard action
                      [:p.m-t-10
                       [:span.f-w-600.i nm]
-                      [:span.f-w-n.m-l-10.wsp-prw (common/sentensize (disp/action-description action))]
+                      [:span.f-w-n.m-l-10.wsp-prw desc]
                       (when (and amount units)
                         (actions-indicators id nm units amount))]]))
                 (common/aloof-sort-by common/feature-name coll))))]
@@ -6658,6 +6662,8 @@
                               obj-to-item
                               spells-for-level))
                      :value (or (get-in subclass [spells-kw level i])
+                                (get-in subclass [spells-kw (str level) (str i)])
+                                (get-in subclass [spells-kw (str level) i])
                                 :select)
                      :on-change #(dispatch [::classes/set-class-spell spells-kw level i (keyword %)])}]])
                 (range 2)))]])])

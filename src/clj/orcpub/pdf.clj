@@ -26,6 +26,7 @@
             [orcpub.dnd.e5.display :as dis5e]
             [orcpub.dnd.e5.monsters :as monsters]
             [orcpub.dnd.e5.options :as options]
+            [orcpub.i18n :as i18n]
             [clj-http.client :as client])
   (:import (org.apache.pdfbox.pdmodel.interactive.form PDCheckBox PDTextField)
            (org.apache.pdfbox.pdmodel.interactive.annotation PDAnnotationWidget)
@@ -246,14 +247,30 @@
 
 (def user-agent "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.22 (KHTML, like Gecko) Chrome/25.0.1364.172")
 
+(defn- image-source-stream
+  "Opens `url` for reading: local uploaded files arrive as a server-relative
+   path (\"/api/uploads/characters/<file>\") — resolve them against
+   uploads/ on disk; anything with a scheme goes through URL as before."
+  [url]
+  (if (and (s/starts-with? url "/api/uploads/")
+           (re-matches #"/api/uploads/[a-zA-Z0-9._/-]+" url))
+    (let [f (io/file "uploads" (subs url (count "/api/uploads/")))]
+      (when (.isFile f)
+        (io/input-stream f)))
+    (.getInputStream
+     (doto (.openConnection (URL. url))
+       (.setRequestProperty "User-Agent" user-agent)
+       (.setConnectTimeout 10000)
+       (.setReadTimeout 10000)))))
+
 (defn draw-non-jpg [doc page url x y width height]
   (try
     (with-open [c-stream (content-stream doc page)]
-      (let [connection (doto (.openConnection (URL. url))
-                         (.setRequestProperty "User-Agent" user-agent)
-                         (.setConnectTimeout 10000)
-                         (.setReadTimeout 10000))
-            buff-image (ImageIO/read (.getInputStream connection))]
+      (let [image-stream (image-source-stream url)
+            _ (when (nil? image-stream)
+                (throw (ex-info "Unable to open image source"
+                                {:error :invalid-image-source :url url})))
+            buff-image (ImageIO/read image-stream)]
         (when (nil? buff-image)
           (throw (ex-info "Unable to read image from URL"
                           {:error :invalid-image-format
@@ -279,12 +296,7 @@
 (defn draw-jpg [doc page url x y width height]
   (try
     (with-open [c-stream (content-stream doc page)
-                image-stream (.getInputStream
-                               (doto
-                                 (.openConnection (URL. url))
-                                 (.setRequestProperty "User-Agent" user-agent)
-                                 (.setConnectTimeout 10000)
-                                 (.setReadTimeout 10000)))]
+                image-stream (image-source-stream url)]
       (let [img (JPEGFactory/createFromStream doc image-stream)]
         (draw-imagex c-stream img x y width height)))
     (catch java.net.SocketTimeoutException e
@@ -447,10 +459,13 @@
     (.setStrokingColor cs (float 0) (float 0) (float 0))))
 
 (defn spell-school-level [{:keys [level school]} class-nm]
-  (let [school-str (if school (s/capitalize school) "Unknown")]
+  (let [school-str (if school
+                     (s/capitalize (str (i18n/t-label :schools school
+                                                      (if (keyword? school) (name school) (str school)))))
+                     "Unknown")]
     (if (and level (zero? level))
-      (str class-nm " Cantrip " school-str)
-      (str class-nm " Level " (or level "?") " " school-str))))
+      (str class-nm " " (i18n/t-label :ui :cantrip "Cantrip") " " school-str)
+      (str class-nm " " (i18n/t-label :ui :level "Level") " " (or level "?") " " school-str))))
 
 (defn draw-spell-field [cs img title value x y bw? bw-faded?]
   ;; The label overprints the icon. Three treatments (draw-spell-field is the
@@ -602,7 +617,7 @@
                    ;; Handle nil spell name gracefully
                    spell-name (or (:name spell) "(Unknown Spell)")
 
-                   dc-str (str "DC " dc)
+                   dc-str (str (i18n/t-label :ui :dc "DC") " " dc)
                    remaining-desc-lines
                    (draw-text-to-box cs
                                      (or description
@@ -653,7 +668,7 @@
                                  0.2)
                (draw-text-to-box cs
                                  (if (not= class-nm "Homebrew")
-                                   (str (spell-school-level spell class-nm) (when print-spell-card-dc-mod? (str " " dc-str " Spell Mod " (common/bonus-str attack-bonus))))
+                                   (str (spell-school-level spell class-nm) (when print-spell-card-dc-mod? (str " " dc-str " " (i18n/t-label :ui :spell-mod "Spell Mod") " " (common/bonus-str attack-bonus))))
                                    (spell-school-level spell class-nm))
                                  (:italic fonts)
                                  8

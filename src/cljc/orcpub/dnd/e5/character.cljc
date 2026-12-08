@@ -858,6 +858,19 @@
 (defn prepared-spells-by-class [built-character]
   (get built-character ::prepared-spells-by-class))
 
+(defn prepared-spell-in?
+  "Tolerant membership check: prepared-spells sets can hold the spell key as a
+   keyword (:misty-step) or a string (\"misty-step\") depending on how the
+   ficha was saved (Transit keeps keywords, JSON import stores strings)."
+  [prepared-set key]
+  (boolean
+   (and (set? prepared-set)
+        key
+        (some #(contains? prepared-set %)
+              [key
+               (common/key->kw key)
+               (when (keyword? key) (name key))]))))
+
 (defn spell-prepared? [{:keys [hide-unprepared?
                                always-prepared?
                                lvl
@@ -868,5 +881,5 @@
   (or (not hide-unprepared?)
       (zero? lvl)
       (not (get prepares-spells class))
-      (get-in prepared-spells-by-class [class key])
+      (prepared-spell-in? (get prepared-spells-by-class class) key)
       always-prepared?))

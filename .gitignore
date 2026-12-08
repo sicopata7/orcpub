@@ -1,5 +1,7 @@
 # Local uploads directory
 /resources/public/uploads/*
+# Imagenes de personaje subidas al servidor (POST /api/characters/upload-image)
+uploads/
 
 # Datomic Pro distribution (descargada en local, no versionar) y datos persistentes
 datomic-pro-1.0.7482/

@@ -66,6 +66,14 @@
  (fn [db _]
    (get db :quarantined-plugins)))
 
+(defn- plugin-section
+  "Reads a content section (::e5/subclasses, ::e5/races, ...) from a plugin map
+   tolerating string keys (JSON-loaded homebrew) and keyword keys (EDN/Transit)."
+  [plugin-data section-kw]
+  (or (get plugin-data section-kw)
+      (get plugin-data (name section-kw))
+      (get plugin-data (str "~:" (name section-kw)))))
+
 (defn- process-plugin-vals
   "Filter out malformed/disabled plugin data so a bad entry can't break the
    subscription chain (e.g. the class dropdown). Returns a seq of clean
@@ -135,19 +143,19 @@
    (map
     (fn [background]
       (assoc background :edit-event [::bg5e/edit-background background]))
-    (mapcat (comp vals ::e5/backgrounds) plugins))))
+    (mapcat (comp vals #(plugin-section % ::e5/backgrounds)) plugins))))
 
 (reg-sub
  ::langs5e/plugin-languages
  :<- [::e5/plugin-vals]
  (fn [plugins _]
-   (mapcat (comp vals ::e5/languages) plugins)))
+   (mapcat (comp vals #(plugin-section % ::e5/languages)) plugins)))
 
 (reg-sub
  ::selections5e/plugin-selections
  :<- [::e5/plugin-vals]
  (fn [plugins _]
-   (mapcat (comp vals ::e5/selections) plugins)))
+   (mapcat (comp vals #(plugin-section % ::e5/selections)) plugins)))
 
 (reg-sub
  ::selections5e/selection-map
@@ -155,17 +163,56 @@
  (fn [selections]
    (common/map-by-key selections)))
 
+(defn- ->long
+  "JSON-loaded homebrew can carry levels as strings (\"3\"); EDN keeps them
+   as numbers. nil when unparseable."
+  [x]
+  (cond
+    (int? x) x
+    (string? x) (try (js/parseInt x 10) (catch js/Error _ nil))
+    :else nil))
+
+(defn- normalize-race-spells
+  "Normalizes a race/subrace :spells value into a seq of
+   {:level <min-char-level|nil> :value {:level <spell-level> :ability :key}}.
+   Tolerated shapes:
+   - vector of {:level .. :value {:level .. :ability .. :key ..}} (SCAG/Volo)
+   - vector of bare {:value {...}} or plain keys
+   - map {spell-level {i key}} / {spell-level [keys]} (paladin-spells shape)"
+  [spells]
+  (cond
+    (nil? spells) []
+    (map? spells) (mapcat
+                   (fn [[lvl v]]
+                     (let [ks (cond
+                                (map? v) (vals v)
+                                (sequential? v) v
+                                :else [v])]
+                       (map (fn [k]
+                              (if (map? k)
+                                {:level (:level k) :value (assoc k :level (or (->long (:level k)) (->long lvl)))}
+                                {:level nil :value {:level (->long lvl) :key k}}))
+                            ks)))
+                   spells)
+    (sequential? spells) (map
+                          (fn [e]
+                            (cond
+                              (and (map? e) (contains? e :value)) e
+                              (map? e) {:level (:level e) :value e}
+                              :else {:level nil :value {:key e}}))
+                          spells)
+    :else [{:level nil :value {:key spells}}]))
+
 (defn spell-modifiers [{:keys [spells]} class-name]
   (map
    (fn [{:keys [level value]}]
-     (let [{:keys [ability key]} value]
-       (mod5e/spells-known (or (:level value) 0)
-                           key
-                           (when (keyword? ability)
-                             (keyword "orcpub.dnd.e5.character" (name ability)))
+     (let [{:keys [ability key] :as v} (if (map? value) value {:key value})]
+       (mod5e/spells-known (or (->long (:level v)) 0)
+                           (common/key->kw key)
+                           (mod5e/normalize-ability-kw ability)
                            class-name
-                           level)))
-   spells))
+                           (->long level))))
+   (normalize-race-spells spells)))
 
 (reg-sub
  ::races5e/plugin-races
@@ -179,7 +226,7 @@
                                              (:key race))
                      (spell-modifiers race (:name race)))
              :edit-event [::races5e/edit-race race]))
-    (mapcat (comp vals ::e5/races) plugins))))
+    (mapcat (comp vals #(plugin-section % ::e5/races)) plugins))))
 
 (reg-sub
  ::races5e/plugin-subraces
@@ -192,7 +239,7 @@
                                                         (:key subrace))
                                 (spell-modifiers subrace (:name subrace)))
              :edit-event [::races5e/edit-subrace subrace]))
-    (mapcat (comp vals ::e5/subraces) plugins))))
+    (mapcat (comp vals #(plugin-section % ::e5/subraces)) plugins))))
 
 (defn level-modifier [class-key {:keys [type value] :as modifier}]
   (case type
@@ -207,11 +254,12 @@
     :flying-speed (mod5e/flying-speed-override value)
     :swimming-speed (mod5e/swimming-speed-override value)
     :flying-speed-equals-walking-speed (mod5e/flying-speed-equal-to-walking)
-    :spell (mod5e/spells-known (:level value)
-                               (:key value)
-                               (:ability value)
-                               (when (keyword? class-key)
-                                 (common/safe-capitalize-kw class-key)))
+    :spell (mod5e/spells-known (or (->long (:level value)) 0)
+                               (common/key->kw (:key value))
+                               (mod5e/normalize-ability-kw (:ability value))
+                               (when class-key
+                                 (common/safe-capitalize-kw (common/key->kw class-key)))
+                               (->long (:min-level value)))
     ;; Default case: log warning and return nil modifier for unknown types
     (do
       (js/console.warn "Unknown level-modifier type:" type "for class:" class-key "modifier:" (pr-str modifier))
@@ -399,66 +447,89 @@
    {}
    selections))
 
+(defn- spell-map-vals
+  "vals for a {i key} map, or the collection itself when already a vector/set
+  (homebrew JSON can carry either shape)."
+  [spells]
+  (cond
+    (map? spells) (vals spells)
+    (sequential? spells) (seq spells)
+    (set? spells) (seq spells)
+    :else (when spells [spells])))
+
 (defn make-cleric-spell-mods [cleric-spells]
   (vec
    (reduce-kv
     (fn [mods spell-level spells]
-      (concat
-       mods
-       (let [spell-kws (vals spells)]
-         (mapv
-          (fn [spell-kw]
-            (opt5e/cleric-spell spell-level spell-kw (to-class-level spell-level)))
-          spell-kws))))
+      (let [sl (->long spell-level)]
+        (concat
+         mods
+         (let [spell-kws (spell-map-vals spells)]
+           (mapv
+            (fn [spell-kw]
+              (opt5e/cleric-spell sl (common/key->kw spell-kw) (to-class-level sl)))
+            spell-kws)))))
     []
     cleric-spells)))
 
+(defn- class-kw-of
+  "Normaliza :class de homebrew a keyword en minusculas: :paladin y \"Paladin\"
+  -> :paladin. OJO: common/norm-kw sobre un keyword da ::paladin en CLJS
+  (doble dos-puntos), asi que aqui se usa key->kw + name + lower-case."
+  [class]
+  (when class
+    (keyword (s/lower-case (name (common/key->kw class))))))
+
 (defn make-levels [spell-lists spells-map selection-map {:keys [key class spellcasting] :as option}]
-  (let [modifiers (:level-modifiers option)
+  (let [;; Homebrew :class can arrive as a keyword (:paladin) or a string
+        ;; (\"Paladin\"); normalize to a lowercase keyword for the branches.
+        class-kw (class-kw-of class)
+        modifiers (:level-modifiers option)
         selections (:level-selections option)
         by-level (group-by :level modifiers)
         add-spellcasting? (and spellcasting
-                               (#{:fighter :rogue} class))
-        spellcaster-levels (spellcaster-subclass-levels key spell-lists spells-map class)
-        selections-levels (make-level-selections class selections selection-map)]
+                               (#{:fighter :rogue} class-kw))
+        spellcaster-levels (spellcaster-subclass-levels key spell-lists spells-map class-kw)
+        selections-levels (make-level-selections class-kw selections selection-map)]
     (reduce-kv
      (fn [levels level level-modifiers]
        (update-in levels
-                  [(or level 1) :modifiers]
+                  [(or (->long level) 1) :modifiers]
                   concat
                   ;; Filter out nil modifiers (from unknown types)
-                  (keep (partial level-modifier class) level-modifiers)))
+                  (keep (partial level-modifier class-kw) level-modifiers)))
      (merge-levels
       selections-levels
       (when add-spellcasting?
         spellcaster-levels)
-      (when (and (= class :paladin)
+      (when (and (= class-kw :paladin)
                (:paladin-spells option))
         {1 {:modifiers (reduce-kv
                         (fn [mods spell-level spells]
-                          (concat
-                           mods
-                           (map
-                            (fn [spell-kw]
-                              (opt5e/paladin-spell spell-level
-                                                   spell-kw))
-                            (vals spells))))
+                          (let [sl (->long spell-level)]
+                            (concat
+                             mods
+                             (map
+                              (fn [spell-kw]
+                                (opt5e/paladin-spell sl (common/key->kw spell-kw)))
+                              (spell-map-vals spells)))))
                         []
                         (:paladin-spells option))}})
       (let [cleric-spells (:cleric-spells option)]
-        (when (and (= class :cleric)
+        (when (and (= class-kw :cleric)
                  cleric-spells)
           (let [cleric-spell-mods (make-cleric-spell-mods cleric-spells)]
             {1 {:modifiers cleric-spell-mods}})))
-      (when (and (= class :warlock)
+      (when (and (= class-kw :warlock)
                (:warlock-spells option))
         (reduce-kv
          (fn [levels spell-level spells]
-           (let [level (to-class-level spell-level)]
-             (when (and spell-level (seq (vals spells)))
+           (let [level (to-class-level (->long spell-level))
+                 ks (spell-map-vals spells)]
+             (when (and level (seq ks))
                (assoc-in levels
                          [level :selections]
-                         [(opt5e/warlock-subclass-spell-selection spell-lists spells-map (vals spells))]))))
+                         [(opt5e/warlock-subclass-spell-selection spell-lists spells-map (mapv common/key->kw ks))]))))
          {}
          (:warlock-spells option))))
      by-level)))
@@ -475,7 +546,7 @@
       (try
         (when (and (map? subclass) subclass-key)
           ;; Ensure the subclass has its key set (the map key is authoritative)
-          (let [subclass-with-key (assoc subclass :key subclass-key)
+          (let [subclass-with-key (assoc subclass :key (common/key->kw subclass-key))
                 levels (make-levels spell-lists spells-map selection-map subclass-with-key)]
             (assoc subclass-with-key
                    :modifiers (opt5e/plugin-modifiers (:props subclass)
@@ -488,7 +559,7 @@
           nil)))
     ;; Extract subclasses from each plugin with the map key
     (for [[source-name plugin-data] plugins-with-sources
-          [subclass-key subclass-data] (::e5/subclasses plugin-data)
+          [subclass-key subclass-data] (plugin-section plugin-data ::e5/subclasses)
           :when (and (map? subclass-data) (not (:disabled? subclass-data)))]
       [source-name subclass-key subclass-data]))))
 
@@ -508,7 +579,7 @@
     (fn [[source-name class-key class]]
       (try
         (when (and (map? class) class-key)
-          (let [class-with-key (assoc class :key class-key)
+          (let [class-with-key (assoc class :key (common/key->kw class-key))
                 levels (make-levels spell-lists spells-map selection-map class-with-key)]
             (assoc class-with-key
                    :plugin-source source-name
@@ -521,7 +592,7 @@
     ;; Extract classes from each plugin with their source name AND the map key
     ;; The map key (e.g., :artificer-kibbles-tasty) is the authoritative key
     (for [[source-name plugin-data] plugins-with-sources
-          [class-key class-data] (::e5/classes plugin-data)
+          [class-key class-data] (plugin-section plugin-data ::e5/classes)
           :when (and (map? class-data) (not (:disabled? class-data)))]
       [source-name class-key class-data]))))
 
@@ -529,19 +600,19 @@
  ::feats5e/plugin-feats
  :<- [::e5/plugin-vals]
  (fn [plugins _]
-   (mapcat (comp vals ::e5/feats) plugins)))
+   (mapcat (comp vals #(plugin-section % ::e5/feats)) plugins)))
 
 (reg-sub
  ::classes5e/plugin-invocations
  :<- [::e5/plugin-vals]
  (fn [plugins _]
-   (mapcat (comp vals ::e5/invocations) plugins)))
+   (mapcat (comp vals #(plugin-section % ::e5/invocations)) plugins)))
 
 (reg-sub
  ::classes5e/plugin-boons
  :<- [::e5/plugin-vals]
  (fn [plugins _]
-   (mapcat #(-> % ::e5/boons vals) plugins)))
+   (mapcat #(-> % (plugin-section ::e5/boons) vals) plugins)))
 
 (def acolyte-bg
   {:name "Acolyte"
@@ -916,17 +987,35 @@
                (mod5e/spells-known 1 :hellish-rebuke ::char5e/cha "Tiefling" 3)
                (mod5e/spells-known 2 :darkness ::char5e/cha "Tiefling" 5)]})
 
+(defn- with-name-aliases
+  "Emite cada entrada también bajo la key derivada de su :name, para que una
+  ficha guardada con la key EN (\"oath-of-the-ancients\") encuentre el contenido
+  re-claveado en ES (:juramento-de-los-antiguos) y viceversa."
+  [entries]
+  (mapcat
+   (fn [e]
+     (let [k (common/key->kw (:key e))
+           nk (some-> (:name e) common/name-to-kw)]
+       (if (and nk k (not= nk k))
+         [e (assoc e :key nk)]
+         [e])))
+   entries))
+
 (reg-sub
  ::races5e/plugin-subraces-map
  :<- [::races5e/plugin-subraces]
  (fn [plugin-subraces]
-   (group-by :race plugin-subraces)))
+   ;; :race puede llegar como string ("tiefling") o keyword (:tiefling) según
+   ;; venga del .orcbrew EDN o del JSON — agrupar por la forma canónica.
+   (group-by #(common/key->kw (:race %)) (with-name-aliases plugin-subraces))))
 
 (reg-sub
  ::classes5e/plugin-subclasses-map
  :<- [::classes5e/plugin-subclasses]
  (fn [plugin-subclasses]
-   (group-by :class plugin-subclasses)))
+   ;; idem con :class: "paladin" (string) y :paladin (keyword) deben agrupar
+   ;; igual para que class-option encuentre las subclases homebrew.
+   (group-by #(common/key->kw (:class %)) (with-name-aliases plugin-subclasses))))
 
 (defn compare-keys
   "Type-safe comparator over :key: homebrew :key values can arrive as strings
@@ -1074,7 +1163,7 @@
    (map
     (fn [spell]
       (assoc spell :edit-event [::spells5e/edit-spell spell]))
-    (mapcat (comp vals ::e5/spells) plugins))))
+    (mapcat (comp vals #(plugin-section % ::e5/spells)) plugins))))
 
 (reg-sub
  ::spells5e/plugin-spells-map
@@ -1086,13 +1175,13 @@
  ::monsters5e/plugin-monsters
  :<- [::e5/plugin-vals]
  (fn [plugins _]
-   (mapcat (comp vals ::e5/monsters) plugins)))
+   (mapcat (comp vals #(plugin-section % ::e5/monsters)) plugins)))
 
 (reg-sub
  ::encounters5e/plugin-encounters
  :<- [::e5/plugin-vals]
  (fn [plugins _]
-   (mapcat (comp vals ::e5/encounters) plugins)))
+   (mapcat (comp vals #(plugin-section % ::e5/encounters)) plugins)))
 
 (defn true-types [m]
   (sequence

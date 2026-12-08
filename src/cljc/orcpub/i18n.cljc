@@ -218,7 +218,14 @@
           :wrong-current-password "La contraseña actual no es correcta"
           :password-change-failed "No se pudo cambiar la contraseña. Inténtalo de nuevo."
           :username "Usuario" :email "Correo electrónico"
-          :delete-account-question "¿Seguro que quieres eliminar tu cuenta, tus personajes y tus datos asociados?"}})
+          :delete-account-question "¿Seguro que quieres eliminar tu cuenta, tus personajes y tus datos asociados?"
+          ;; --- Subida de imagen de personaje al servidor (ES|EN) ---
+          :character-image "Imagen del personaje" :upload-image "Subir imagen"
+          :uploading "Subiendo…" :remove-image "Quitar imagen"
+          :upload-failed "Error al subir la imagen; inténtalo de nuevo o revisa el tamaño (máx. 5 MB)"
+          :image-too-large "La imagen supera el máximo de 5 MB"
+          :image-type-not-allowed "Tipo de imagen no permitido (usa PNG, JPG, WEBP o GIF)"
+          :image-url-label "URL de la imagen (opcional)"}})
 
 (defn load-overlay!
   "Mezcla un mapa {categoria {key-lower-case -> texto}} en el overlay (capa de
@@ -330,6 +337,26 @@
     (or (get-in @overlay [:by-name (s/lower-case en-name)])
         en-name)
     en-name))
+
+(defn feature-label
+  "Etiqueta visible de un rasgo/dote (feature): busca en :features y :feats por
+   key kebab (:action-surge) y, como respaldo, por nombre EN en :by-name.
+   En :en devuelve el fallback (nombre original en ingles). Fallback 100%."
+  [feature-kw en-name]
+  (or (and feature-kw (lookup :features feature-kw))
+      (and feature-kw (lookup :feats feature-kw))
+      (and (string? en-name) (by-name en-name))
+      en-name))
+
+(defn feature-text
+  "Descripcion larga de un rasgo/dote: :texto del overlay :features/:feats por
+   key kebab. En :en devuelve la descripcion EN del indice (si existe); nil si
+   no hay (el llamador usa la descripcion original)."
+  [feature-kw en-name]
+  (or (overlay-text :features feature-kw)
+      (overlay-text :feats feature-kw)
+      (when (and (es?) (string? en-name))
+        (get-in @overlay [:by-name (s/lower-case en-name)]))))
 
 (defn t
   "Traduce una key de presentacion. Fallback: la key tal cual (nunca nil)."

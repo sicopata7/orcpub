@@ -83,6 +83,7 @@
             [bidi.bidi :as bidi]
             [orcpub.route-map :as routes]
             [orcpub.errors :as errors]
+            [orcpub.i18n :as i18n]
             [orcpub.fork.integrations :as integrations]
             [orcpub.fork.branding :as branding]
             [clojure.set :as sets]
@@ -1657,6 +1658,79 @@
            ::char5e/faction-image-url-failed
            nil)))
 
+;; ---------------------------------------------------------------------------
+;; Subida de imagen de personaje al servidor (POST /api/characters/upload-image)
+;; ---------------------------------------------------------------------------
+
+(def max-image-bytes (* 5 1024 1024))
+
+(def allowed-image-types
+  #{"image/png" "image/jpeg" "image/jpg" "image/webp" "image/gif"})
+
+(reg-event-db
+ ::char5e/image-upload-state
+ (fn [db [_ state]]
+   (assoc db ::char5e/image-upload-state state)))
+
+(reg-event-fx
+ ::char5e/upload-character-image
+ (fn [{:keys [db]} [_ file]]
+   (cond
+     (not file)
+     {:dispatch [::char5e/image-upload-state :error]}
+
+     (> (.-size file) max-image-bytes)
+     {:dispatch-n [[::char5e/image-upload-state :error]
+                   [:show-error-message (i18n/t-label :ui :image-too-large "Image exceeds 5 MB")]]}
+
+     (not (contains? allowed-image-types (.-type file)))
+     {:dispatch-n [[::char5e/image-upload-state :error]
+                   [:show-error-message (i18n/t-label :ui :image-type-not-allowed "Image type not allowed (png, jpg, webp, gif)")]]}
+
+     :else
+     (let [reader (js/FileReader.)]
+       (set! (.-onload reader)
+             (fn [_]
+               (let [data-url (.-result reader)
+                     comma (.indexOf data-url ",")
+                     b64 (if (neg? comma) data-url (subs data-url (inc comma)))]
+                 (dispatch [::char5e/upload-character-image-send (.-name file) b64]))))
+       (set! (.-onerror reader)
+             (fn [_]
+               (dispatch [::char5e/image-upload-state :error])
+               (dispatch [:show-error-message (i18n/t-label :ui :upload-failed "Upload failed, please try again")])))
+       (.readAsDataURL reader file)
+       {:db (assoc db ::char5e/image-upload-state :uploading)}))))
+
+(reg-event-fx
+ ::char5e/upload-character-image-send
+ (fn [{:keys [db]} [_ filename data-b64]]
+   {:http {:method :post
+           :url "/api/characters/upload-image"
+           :headers (authorization-headers db)
+           :json-params {:filename filename
+                         :data-base64 data-b64}
+           :on-success [::char5e/upload-image-success]
+           :on-failure [::char5e/upload-image-failed]}}))
+
+(reg-event-fx
+ ::char5e/upload-image-success
+ (fn [{:keys [db]} [_ response]]
+   (let [body (:body response)
+         url (or (:url body) (get body "url"))]
+     (if url
+       {:db (assoc db ::char5e/image-upload-state nil)
+        ;; guarda la URL devuelta (/api/uploads/characters/...) en la ficha
+        :dispatch [:set-image-url url]}
+       {:db (assoc db ::char5e/image-upload-state :error)
+        :dispatch [:show-error-message (i18n/t-label :ui :upload-failed "Upload failed, please try again")]}))))
+
+(reg-event-fx
+ ::char5e/upload-image-failed
+ (fn [{:keys [db]} [_ _response]]
+   {:db (assoc db ::char5e/image-upload-state :error)
+    :dispatch [:show-error-message (i18n/t-label :ui :upload-failed "Upload failed, please try again")]}))
+
 (reg-event-db
  :add-background-starting-equipment
  character-interceptors
@@ -2786,12 +2860,14 @@
   (common/toggle-in-set set key))
 
 (defn toggle-character-spell-prepared [class spell-key character]
+  ;; Normalize the spell key to its keyword form so the prepared set is
+  ;; comparable regardless of whether the ficha stored strings or keywords.
   (update-in
    character
    [::entity/values
     ::char5e/prepared-spells-by-class
     class]
-   (partial toggle-set spell-key)))
+   (partial toggle-set (common/key->kw spell-key))))
 
 (defn toggle-spell-slot-used [level i character]
   (update-in

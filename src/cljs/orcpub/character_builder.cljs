@@ -1797,6 +1797,55 @@
 (defn faction-image-loaded []
   (dispatch [:loaded-faction-image]))
 
+(def character-image-input-id "character-image-file-input")
+
+(defn character-image-upload
+  "Componente de subida de imagen de personaje al servidor (ES|EN).
+   Selector de archivo + boton 'Subir imagen', indicador de carga, error claro,
+   miniatura de la imagen actual y boton 'Quitar imagen'. Guarda la URL
+   devuelta (/api/uploads/characters/...) en ::char5e/image-url via :set-image-url.
+   Las fichas antiguas con URL externa siguen mostrandose tal cual."
+  []
+  (let [state-sub (subscribe [::char5e/image-upload-state])
+        state (when state-sub @state-sub)
+        image-url-sub (subscribe [::char5e/image-url])
+        image-url (when image-url-sub @image-url-sub)
+        image-url-failed-sub (subscribe [::char5e/image-url-failed])
+        image-url-failed (when image-url-failed-sub @image-url-failed-sub)]
+    [:div.flex.align-items-c.w-100-p
+     (when image-url
+       [:img.m-r-10.image-character-thumbnail
+        {:src image-url
+         :on-error (image-error :failed-loading-image image-url)
+         :on-load (when image-url-failed image-loaded)}])
+     [:div.flex-grow-1
+      [:span.personality-label.f-s-18 (i18n/t-label :ui :character-image "Character Image")]
+      [:input {:type "file"
+               :id character-image-input-id
+               :style {:display "none"}
+               :accept "image/png,image/jpeg,image/webp,image/gif"
+               :on-change (fn [e]
+                            (let [f (aget (.. e -target -files) 0)]
+                              (when f
+                                (dispatch [::char5e/upload-character-image f]))
+                              (aset (.. e -target) "value" nil)))}]
+      [:div.flex.align-items-c.m-t-5
+       [:button.form-button.p-10
+        {:on-click #(.click (js/document.getElementById character-image-input-id))}
+        (if (= state :uploading)
+          (i18n/t-label :ui :uploading "Uploading…")
+          (i18n/t-label :ui :upload-image "Upload Image"))]
+       (when image-url
+         [:button.form-button.p-10.m-l-5
+          {:on-click #(set-image-url nil)}
+          (i18n/t-label :ui :remove-image "Remove Image")])]
+      (when (= state :error)
+        [:div.red.m-t-5 (i18n/t-label :ui :upload-failed "Upload failed, please check the image (max 5 MB)")])
+      (when (and image-url-failed (not= state :uploading))
+        [:div.red.m-t-5 "Image failed to load, please check the URL"])
+      (when image-url
+        [:div.f-s-12.opacity-5.m-t-5 image-url])]]))
+
 (defn description-fields []
   (let [;; Defensive deref (two-step) on EVERY subscription: in re-frame 1.4.4
         ;; (subscribe [:keyword/no-registrada]) returns `undefined` (it only
@@ -1962,16 +2011,8 @@
      [:div.field
       [:span.personality-label.f-s-18 "Flaws"]
       [character-textarea entity-values ::char5e/flaws]]
-     [:div.flex.align-items-c.w-100-p.m-t-30
-      (when image-url
-        [:img.m-r-10.image-character-thumbnail {:src image-url
-                      :on-error (image-error :failed-loading-image image-url)
-                      :on-load (when image-url-failed image-loaded)}])
-      [:div.flex-grow-1
-       [:span.personality-label.f-s-18 "Image URL (128k max image size for PDF)"]
-       [character-input entity-values ::char5e/image-url nil set-image-url]
-       (when image-url-failed
-         [:div.red.m-t-5 "Image failed to load, please check the URL"])]]
+     [:div.m-t-30
+      [character-image-upload]]
      [:div.field
       [:span.personality-label.f-s-18 "Faction Name"]
       [character-input entity-values ::char5e/faction-name]]

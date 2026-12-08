@@ -275,7 +275,7 @@
 (declare build-options-paths)
 
 (defn build-option-paths [path option]
-  (let [new-path (conj path (::key option))
+  (let [new-path (conj path (common/key->kw (::key option)))
         child-options (::options option)
         option-value (::value option)
         result (cond-> {::t/path new-path
@@ -293,7 +293,11 @@
     [(build-option-paths path value)]))
 
 (defn build-options-entry-paths [path [option-key value]]
-  (let [new-path (conj path option-key)]
+  ;; option-key can be a string ("class", "sacred-oath") in saved entities
+  ;; (Datomic stores :orcpub.entity.strict/key as string) while template
+  ;; selection keys are keywords (:class, :sacred-oath) — normalize so the
+  ;; path-map lookups match regardless of string/keyword storage.
+  (let [new-path (conj path (common/key->kw option-key))]
     (build-options-entry-value-paths new-path value)))
 
 (defn build-options-paths [path options]
@@ -304,11 +308,22 @@
 
 (declare get-template-selection-path)
 
+(defn keys-match?
+  "Tolerant key equality: saved entities can carry option keys as strings
+   (\"oath-of-the-ancients\") while templates use keywords
+   (:oath-of-the-ancients) — plain `=` would miss and drop the option's
+   modifiers (e.g. subclass spells) from built characters."
+  [a b]
+  (boolean
+   (and a b
+        (or (= a b)
+            (= (common/key->kw a) (common/key->kw b))))))
+
 (defn get-template-option-path [selection [f & r] current-path]
   (let [[option option-i]
         (first (keep-indexed
                 (fn [i s]
-                  (when (= (::t/key s) f)
+                  (when (keys-match? (::t/key s) f)
                     [s i]))
                 (selection-options selection)))
         next-path (vec (concat current-path [::t/options option-i]))]
@@ -320,7 +335,7 @@
   (let [[selection selection-i]
         (first (keep-indexed
                 (fn [i s]
-                  (when (= (::t/key s) f)
+                  (when (keys-match? (::t/key s) f)
                     [s i]))
                 (::t/selections template)))
         next-path (vec (concat current-path [::t/selections selection-i]))]
@@ -357,7 +372,7 @@
   (first
    (keep-indexed
     (fn [i v]
-      (when (= option-key (::key v))
+      (when (keys-match? option-key (::key v))
         i))
     selection)))
 
@@ -365,7 +380,7 @@
   (first
    (keep-indexed
     (fn [i s]
-      (when (= (::t/key s) item-key)
+      (when (keys-match? (::t/key s) item-key)
         [i s]))
     items)))
 
@@ -374,7 +389,7 @@
    (keep-indexed
     (fn [i s]
       (when (and item-key
-               (= (::key s) item-key))
+               (keys-match? (::key s) item-key))
         [i s]))
     items)))
 
@@ -387,7 +402,13 @@
            {:keys [::t/min ::t/max ::t/multiselect?]} selection
            options (selection-options selection)
            [option-i option] (template-item-with-key options option-k)
-           selection-path (vec (concat current-path [::options selection-k]))
+           ;; The entity's ::options map can be keyed by strings ("class")
+           ;; while template paths use keywords (:class) — resolve the
+           ;; entity's actual key so update-in lands on the real entry.
+           entity-sel-k (or (some #(when (keys-match? selection-k %) %)
+                                  (keys (get-in entity (conj current-path ::options))))
+                            selection-k)
+           selection-path (vec (concat current-path [::options entity-sel-k]))
            entity-items (get-in entity selection-path)
            [entity-i _] (entity-item-with-key entity-items option-k)
            path-i (when (and (or option-k entity-i)
@@ -452,8 +473,10 @@
             ::path
             (vec
              (conj (or ref path)
-                   (::t/key child)))))
+                   (common/key->kw (::t/key child))))))
    children))
+
+(declare path-selected?)
 
 (defn get-all-selections-aux-2 [template selected-option-paths]
   (loop [[current & r] [template]
@@ -469,7 +492,7 @@
                              (fn [{:keys [::path]}]
                                (or (= current template)
                                    (not selection?)
-                                   (and (get-in selected-option-paths path)
+                                   (and (path-selected? selected-option-paths path)
                                         (not (used-ref-option-paths path)))))
                              children-with-paths)
             active-children-paths (map ::path active-children)]
@@ -496,11 +519,25 @@
    (get-all-selections-aux-2 obj selected-option-paths)
    built-char))
 
+(defn path-selected?
+  "True si `path` esta seleccionado en el path-map: o bien existe el nodo, o
+  bien es prefijo de algun path hoja (una seleccion intermedia como
+  :sacred-oath esta seleccionada si lo esta su opcion hija
+  :oath-of-the-ancients). Sin esto la caminata del template nunca llega a la
+  subclase y sus modificadores (conjuros de juramento/dominio) se pierden."
+  [path-map path]
+  (boolean
+   (or (get-in path-map path)
+       (contains? (::all-paths path-map) path))))
+
 (defn make-path-map-aux [character]
   (let [flat-options (flatten-options (::options character))]
     (reduce
      (fn [m v]
-       (update-in m (::t/path v) (fn [c] (or c {}))))
+       (let [p (::t/path v)]
+         (-> m
+             (update-in p (fn [c] (or c {})))
+             (update ::all-paths (fn [s] (into (or s #{}) (rest (reductions conj [] p))))))))
      {}
      flat-options)))
 
@@ -539,7 +576,7 @@
                  (first
                   (filter
                    (fn [{:keys [::t/key] :as option}]
-                     (= option-key key))
+                     (keys-match? option-key key))
                    (vec (selection-options ref-selection))))
                  (let [template-path (get-template-selection-path template path [])]
                    (get-in-lazy template template-path)))]
@@ -567,7 +604,7 @@
      (merge m
             (reduce
              (fn [m2 {:keys [::t/key] :as option}]
-               (let [option-path (conj (vec (or ref path)) key)]
+               (let [option-path (conj (vec (or ref path)) (common/key->kw key))]
                  (assoc m2 option-path option)))
              {}
              (selection-options selection))))

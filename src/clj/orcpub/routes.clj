@@ -730,6 +730,10 @@
                                  logo-img)))))))
     (catch Exception e (prn "FAILED ADDING SPELLS CARDS!" e))))
 
+;; Definido mas abajo (seccion de uploads); se usa aqui para resolver la
+;; imagen del personaje en el PDF (URL externa o /api/uploads/... local).
+(declare pdf-image-source)
+
 (defn character-pdf-2 [req]
   (let [fields (try
                  (-> req :form-params :body edn/read-string)
@@ -789,14 +793,12 @@
       (when (and print-spell-cards? (seq spells-known))
         (add-spell-cards! doc spells-known spell-save-dcs spell-attack-mods custom-spells print-spell-card-dc-mod? card-back-logo-img bw? bw-faded?))
 
-      (when (and image-url
-                 (re-matches #"^(https?|ftp|file)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]" image-url)
-                 (not image-url-failed))
+      (when-let [img-src (and (not image-url-failed) (pdf-image-source image-url))]
         (case print-character-sheet-style?
-          1 (pdf/draw-image! doc (pdf/get-page doc 1) image-url 0.45 1.75 2.35 3.15)
-          2 (pdf/draw-image! doc (pdf/get-page doc 1) image-url 0.45 1.75 2.35 3.15)
-          3 (pdf/draw-image! doc (pdf/get-page doc 1) image-url 0.45 1.75 2.35 3.15)
-          4 (pdf/draw-image! doc (pdf/get-page doc 0) image-url 0.50 0.85 2.35 3.15)))
+          1 (pdf/draw-image! doc (pdf/get-page doc 1) img-src 0.45 1.75 2.35 3.15)
+          2 (pdf/draw-image! doc (pdf/get-page doc 1) img-src 0.45 1.75 2.35 3.15)
+          3 (pdf/draw-image! doc (pdf/get-page doc 1) img-src 0.45 1.75 2.35 3.15)
+          4 (pdf/draw-image! doc (pdf/get-page doc 0) img-src 0.50 0.85 2.35 3.15)))
       (when (and faction-image-url
                  (re-matches #"^(https?|ftp|file)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]" faction-image-url)
                  (not faction-image-url-failed))
@@ -2849,6 +2851,163 @@
   (or (ring-resource/resource-request request "public")
       (get-webjar request)))
 
+;; ---------------------------------------------------------------------------
+;; Subida de imagenes de personaje al servidor (uploads/characters/)
+;; ---------------------------------------------------------------------------
+
+(def uploads-characters-dir
+  "Directorio persistente (fuera de Git) para las imagenes subidas por los
+   usuarios: <raiz-proyecto>/uploads/characters/."
+  (io/file "uploads" "characters"))
+
+(def ^:private max-upload-bytes
+  "5 MB."
+  (* 5 1024 1024))
+
+(def ^:private image-content-types
+  {"png" "image/png"
+   "jpg" "image/jpeg"
+   "jpeg" "image/jpeg"
+   "webp" "image/webp"
+   "gif" "image/gif"})
+
+(defn- sniff-image-type
+  "Magic bytes -> extension (\"png\"|\"jpg\"|\"gif\"|\"webp\") o nil si no es
+   una imagen valida. OJO: (aget bs i) devuelve un byte SIGNED en la JVM, asi
+   que hay que enmascarar con 0xFF antes de comparar con 0x89/0xFF/etc."
+  [^bytes bs]
+  (let [n (alength bs)
+        b (fn [i] (bit-and 0xFF (aget bs i)))]
+    (cond
+      (and (>= n 8) (= 0x89 (b 0)) (= 0x50 (b 1)) (= 0x4E (b 2)) (= 0x47 (b 3))) "png"
+      (and (>= n 3) (= 0xFF (b 0)) (= 0xD8 (b 1)) (= 0xFF (b 2))) "jpg"
+      (and (>= n 6) (= 0x47 (b 0)) (= 0x49 (b 1)) (= 0x46 (b 2))) "gif"
+      (and (>= n 12)
+           (= 0x52 (b 0)) (= 0x49 (b 1)) (= 0x46 (b 2)) (= 0x46 (b 3))
+           (= 0x57 (b 4)) (= 0x45 (b 5)) (= 0x42 (b 6)) (= 0x50 (b 7))) "webp"
+      :else nil)))
+
+(defn- image-bytes-from-request
+  "Extrae {:filename :bytes} de la request: multipart (:file), JSON/Transit
+   ({:filename .. :data-base64 ..} o :data), o body binario crudo con cabecera
+   x-file-name y Content-Type image/*."
+  [{:keys [multipart-params json-params transit-params] :as request}]
+  (cond
+    (and (map? multipart-params) (:file multipart-params))
+    (let [f (:file multipart-params)]
+      {:filename (:filename f)
+       :bytes (java.nio.file.Files/readAllBytes (.toPath ^java.io.File (:tempfile f)))})
+
+    (or (:data-base64 json-params) (:data-base64 transit-params)
+        (:data json-params) (:data transit-params))
+    (let [params (or json-params transit-params)
+          b64 (or (:data-base64 params) (:data params))]
+      {:filename (or (:filename params) (:name params))
+       :bytes (.decode (java.util.Base64/getDecoder)
+                       (s/replace (str b64) #"^data:[^;]+;base64," ""))})
+
+    :else
+    (let [body (:body request)
+          filename (or (get-in request [:headers "x-file-name"])
+                       (get-in request [:headers "X-File-Name"]))]
+      (when (instance? java.io.InputStream body)
+        (let [baos (ByteArrayOutputStream.)]
+          (io/copy body baos)
+          {:filename filename
+           :bytes (.toByteArray baos)})))))
+
+(defn upload-character-image
+  "POST /api/characters/upload-image — protegido con check-auth.
+
+   Acepta multipart/form-data (campo \"file\"), JSON/Transit
+   {:filename \"x.png\" :data-base64 \"...\"} o body binario con cabecera
+   x-file-name. Valida la extension (png/jpg/jpeg/webp/gif), los magic bytes
+   y un tamano maximo de 5 MB (400 con mensaje claro si no).
+
+   Guarda en uploads/characters/<username>_<uuid>.<ext> y responde
+   200 {:url \"/api/uploads/characters/<filename>\"}."
+  [{:keys [identity] :as request}]
+  (let [username (:user identity)
+        {:keys [filename bytes]} (try
+                                   (image-bytes-from-request request)
+                                   (catch Exception _ nil))]
+    (cond
+      (nil? bytes)
+      {:status 400
+       :body {:error "Missing image data: send multipart field \"file\", JSON {:filename :data-base64}, or a raw image body with x-file-name"}}
+
+      (s/blank? (str filename))
+      {:status 400 :body {:error "Missing filename"}}
+
+      :else
+      (let [ext (s/lower-case (last (s/split (str filename) #"\.")))
+            ext (if (= ext "jpeg") "jpg" ext)
+            sniffed (when bytes (sniff-image-type bytes))]
+        (cond
+          (not (contains? image-content-types ext))
+          {:status 400
+           :body {:error "Invalid image type: allowed extensions are png, jpg, jpeg, webp, gif"}}
+
+          (> (alength ^bytes bytes) max-upload-bytes)
+          {:status 400
+           :body {:error "Image exceeds the 5 MB limit"}}
+
+          (not (and sniffed (= sniffed ext)))
+          {:status 400
+           :body {:error "File content is not a valid image of the declared type (magic bytes mismatch)"}}
+
+          :else
+          (let [safe-user (s/replace (str username) #"[^a-zA-Z0-9_-]" "_")
+                out-name (str safe-user "_" (java.util.UUID/randomUUID) "." ext)
+                out-file (io/file uploads-characters-dir out-name)]
+            (.mkdirs ^java.io.File uploads-characters-dir)
+            (java.nio.file.Files/write (.toPath out-file)
+                                       ^bytes bytes
+                                       (into-array java.nio.file.StandardOpenOption []))
+            {:status 200
+             :body {:url (str "/api/uploads/characters/" out-name)}}))))))
+
+(defn get-uploaded-character-image
+  "GET /api/uploads/characters/:filename — publico (las <img> no envian JWT).
+   Valida estrictamente el nombre ([a-zA-Z0-9._-]+, sin \"..\" ni separadores
+   de ruta) y sirve el fichero desde uploads/characters/ con su Content-Type
+   y cache inmutable."
+  [{:keys [path-params] :as request}]
+  (let [filename (str (:filename path-params))]
+    (if-not (and (re-matches #"[a-zA-Z0-9._-]+" filename)
+                 (not (s/includes? filename "..")))
+      {:status 400 :body "Invalid filename"}
+      (let [base (.getCanonicalFile ^java.io.File uploads-characters-dir)
+            f (io/file base filename)
+            canonical (.getCanonicalPath f)
+            base-path (.getCanonicalPath base)]
+        (if (and (s/starts-with? canonical (str base-path java.io.File/separator))
+                 (.isFile f))
+          (let [ext (s/lower-case (last (s/split filename #"\.")))]
+            {:status 200
+             :headers {"Content-Type" (get image-content-types ext "application/octet-stream")
+                       "Cache-Control" "public, max-age=31536000, immutable"}
+             :body (io/input-stream f)})
+          {:status 404 :body "Not found"})))))
+
+(defn- pdf-image-source
+  "Resuelve la URL de imagen del PDF: las imagenes subidas al servidor
+   (\"/api/uploads/characters/<f>\") se sirven del disco; las externas deben
+   ser http(s)/ftp/file. nil si no es valida."
+  [image-url]
+  (cond
+    (and image-url (s/starts-with? image-url "/api/uploads/characters/"))
+    (let [fname (subs image-url (count "/api/uploads/characters/"))]
+      (when (and (re-matches #"[a-zA-Z0-9._-]+" fname)
+                 (not (s/includes? fname "..")))
+        (let [f (io/file uploads-characters-dir fname)]
+          (when (.isFile f)
+            (str (.toURI f))))))
+    (and image-url
+         (re-matches #"^(https?|ftp|file)://[-a-zA-Z0-9+&@#/%?=~_|!:,.;]*[-a-zA-Z0-9+&@#/%=~_|]" image-url))
+    image-url
+    :else nil))
+
 (def routes
   (concat
    (route/expand-routes
@@ -3015,6 +3174,13 @@
        ;; *.orcbrew del disco con el contenido ya guardado (nunca borra nada).
        ["/api/homebrew/reload-dir" ^:interceptors [check-auth require-role-dm]
         {:post `reload-homebrew-dir}]
+       ;; Imagen de personaje subida al servidor (check-auth). El body-params
+       ;; se hereda de la ruta raiz "/" (NO re-encadenar aqui).
+       ["/api/characters/upload-image" ^:interceptors [check-auth]
+        {:post `upload-character-image}]
+       ;; Servicio publico de las imagenes subidas (las <img> no llevan JWT).
+       ["/api/uploads/characters/:filename"
+        {:get `get-uploaded-character-image}]
        ["/health"
         {:get `health-check}]]]])
    expanded-index-routes))

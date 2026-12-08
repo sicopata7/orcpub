@@ -1916,7 +1916,7 @@
 (defn cleric-spell [spell-level spell-key min-level]
   (modifiers/spells-known-cfg
    spell-level
-   {:key spell-key
+   {:key (common/key->kw spell-key)
     :ability ::character/wis
     :class "Cleric"
     :qualifier "Domain"
@@ -1961,19 +1961,25 @@
                    subclasses)
                   subclasses)}))
 
-(defn paladin-spell [spell-level key]
+(defn paladin-spell
+  "Oath spell modifier: always-prepared paladin spell unlocked at the class
+   level matching its spell level (1->3, 2->5, 3->9, 4->13, 5->17). The
+   optional min-level overrides that mapping (the SRD template passes it
+   explicitly, e.g. (paladin-spell 1 :ensnaring-strike 3))."
+  [spell-level key & [min-level]]
   (modifiers/spells-known-cfg spell-level
-                              {:key key
+                              {:key (common/key->kw key)
                                :ability ::character/cha
                                :class "Paladin"
                                :always-prepared? true
                                :class-key :paladin}
-                              (case spell-level
-                                1 3
-                                2 5
-                                3 9
-                                4 13
-                                5 17)
+                              (or min-level
+                                  (case spell-level
+                                    1 3
+                                    2 5
+                                    3 9
+                                    4 13
+                                    5 17))
                               nil))
 
 (defn subclass-spell-selection [spell-lists spells-map class-key class-name ability spells num]
@@ -2661,6 +2667,7 @@
                          levels)]
     (t/option-cfg
      {:name name
+      :key kw
       :edit-event edit-event
       :prereqs prereqs
       :selections (map
@@ -2943,7 +2950,7 @@
                             spellcasting
                             multiclass-prereqs]
                      :as cls}]
-  (let [merged-class (update cls :subclasses #(into (sorted-set-by (fn [x y] (compare (:name x) (:name y)))) (concat (reverse (get plugin-subclasses-map key)) %)))
+  (let [merged-class (update cls :subclasses #(into (sorted-set-by (fn [x y] (compare [(:name x) (str (:key x))] [(:name y) (str (:key y))]))) (concat (reverse (common/lookup-by-key plugin-subclasses-map key)) %)))
         kw (or key (common/name-to-kw name))
         {:keys [save skill-options skill-expertise-options multiclass-skill-options tool-options multiclass-tool-options tool]
          armor-profs :armor weapon-profs :weapon} profs

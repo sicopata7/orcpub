@@ -247,9 +247,24 @@
     nil
     ~conditions))
 
+(defn normalize-ability-kw
+  "Spellcasting ability to the namespaced character keyword form
+   (:orcpub.dnd.e5.character/cha). Homebrew JSON/EDN can carry it as a bare
+   keyword (:cha) or a string (\"cha\"); ?ability-bonuses is keyed by the
+   namespaced keywords, so an unqualified ability silently yields a wrong
+   spell save DC / attack bonus."
+  [ability]
+  (cond
+    (nil? ability) nil
+    (keyword? ability) (if (namespace ability)
+                         ability
+                         (keyword "orcpub.dnd.e5.character" (name ability)))
+    (string? ability) (keyword "orcpub.dnd.e5.character" ability)
+    :else ability))
+
 (defn spell-data [spell-key spellcasting-ability qualifier class]
-  {:key spell-key
-   :ability spellcasting-ability
+  {:key (common/key->kw spell-key)
+   :ability (normalize-ability-kw spellcasting-ability)
    :qualifier qualifier
    :class class})
 
