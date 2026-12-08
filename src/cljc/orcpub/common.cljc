@@ -548,6 +548,93 @@
     (coll? x)     (into #{} (comp (map norm-kw) (remove nil?)) x)
     :else         #{}))
 
+;; ---------------------------------------------------------------------------
+;; Set-coercion helpers. Homebrew content that arrived over plain JSON (or from
+;; an old localStorage cache) carries SET fields as VECTORS of strings — e.g. a
+;; feat's :ability-increases [\"str\" \"con\"] — and calling `disj` (or
+;; clojure.set/difference/intersection) on a PersistentVector throws
+;; \"No protocol method ISet.-disjoin defined for type ... PersistentVector\".
+;; ---------------------------------------------------------------------------
+
+(defn ensure-kw-set
+  "Coerce `x` into a clean PersistentHashSet of keywords: nil -> #{}; a map ->
+  its TRUTHY keys as keywords (re-frame filter maps {k true}); any other
+  collection -> key->kw of each element, so [\"str\"], [:str] and #{\"str\"}
+  all become #{:str}. A lone scalar becomes a singleton set. Never throws."
+  [x]
+  (cond
+    (nil? x)  #{}
+    (map? x)  (into #{} (comp (filter val) (map key) (map key->kw) (remove nil?)) x)
+    (coll? x) (into #{} (comp (map key->kw) (remove nil?)) x)
+    :else     (if-let [k (key->kw x)] #{k} #{})))
+
+(defn safe-disj
+  "disj that first coerces `coll` to a keyword set: (disj (ensure-kw-set coll)
+  (key->kw item)). Safe on nil / vectors / lists / sets of strings or keywords."
+  [coll item]
+  (disj (ensure-kw-set coll) (key->kw item)))
+
+(defn safe-disj-raw
+  "disj WITHOUT keyword conversion, for sets whose elements are strings, numbers
+  or maps: coerces a non-set coll to (set coll) first. Safe on nil/vectors."
+  [coll item]
+  (disj (if (set? coll) coll (set (or coll #{}))) item))
+
+(defn contains-kw?
+  "Name-tolerant membership test: true when some element of `coll` is keyword-
+  equal to `x` BY BARE NAME — so :str matches :orcpub.dnd.e5.character/str and
+  \"str\" — which is how homebrew JSON ability keys line up with the namespaced
+  UI keys. Never throws; nil coll -> false."
+  [coll x]
+  (let [nx (some-> x key->kw clojure.core/name)]
+    (boolean (and nx (some #(= nx (some-> % key->kw clojure.core/name)) (or coll #{}))))))
+
+(defn toggle-kw-set
+  "Toggle `item` in `coll`, always returning a clean keyword SET: a homebrew
+  vector like [\"str\" \"con\"] is coerced to #{:str :con} first, so disj never
+  sees a PersistentVector. Membership is name-tolerant and the stored form is
+  key->kw of `item`, so one bare name never appears twice with two namespaces."
+  [coll item]
+  (let [s  (ensure-kw-set coll)
+        k  (key->kw item)
+        nm (some-> k clojure.core/name)]
+    (if (and nm (some #(= nm (some-> % key->kw clojure.core/name)) s))
+      (into #{} (remove #(= nm (some-> % key->kw clojure.core/name))) s)
+      (if k (conj s k) s))))
+
+(defn toggle-in-set
+  "Set-toggle WITHOUT element conversion (for sets of numbers/strings/maps):
+  coerces a non-set coll to (set coll) first, so disj/conj never hit
+  ISet.-disjoin on a PersistentVector."
+  [coll item]
+  (let [s (if (set? coll) coll (set (or coll #{})))]
+    (if (contains? s item)
+      (disj s item)
+      (conj s item))))
+
+(def ^:private homebrew-kw-set-fields
+  "Homebrew item fields that are SETS of keywords in the app but arrive from
+  JSON as arrays of strings (a feat's :ability-increases [\"str\" \"con\"])."
+  #{:ability-increases "ability-increases"})
+
+(defn normalize-homebrew-set-fields
+  "Recursively coerce the known SET-valued homebrew fields (see
+  homebrew-kw-set-fields) from JSON vectors/sets of strings into clean keyword
+  sets via ensure-kw-set, so no client disj/conj ever disjoins a PersistentVector.
+  Every other value passes through unchanged."
+  [x]
+  (cond
+    (map? x) (into {}
+                   (map (fn [[k v]]
+                          (if (and (contains? homebrew-kw-set-fields k)
+                                   (or (sequential? v) (set? v)))
+                            [k (ensure-kw-set v)]
+                            [k (normalize-homebrew-set-fields v)])))
+                   x)
+    (sequential? x) (mapv normalize-homebrew-set-fields x)
+    (set? x)        (into #{} (map normalize-homebrew-set-fields) x)
+    :else x))
+
 
 (defn global-key-lookup
   "Map (name kw) -> kw for every keyword key found recursively in `x` (content

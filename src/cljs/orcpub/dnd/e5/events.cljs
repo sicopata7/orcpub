@@ -1340,14 +1340,14 @@
  (fn [db [_ level]]
    (let [filters (or (get db ::char5e/char-level-filters) #{})]
      (assoc db ::char5e/char-level-filters
-            ((if (filters level) disj conj) filters level)))))
+            (common/toggle-in-set filters level)))))
 
 (reg-event-db
  ::char5e/toggle-char-class-filter
  (fn [db [_ cls]]
    (let [filters (or (get db ::char5e/char-class-filters) #{})]
      (assoc db ::char5e/char-class-filters
-            ((if (filters cls) disj conj) filters cls)))))
+            (common/toggle-in-set filters cls)))))
 
 (reg-event-db
  ::char5e/toggle-char-has-portrait
@@ -2002,10 +2002,7 @@
 (reg-event-db
  :toggle-locked
  (fn [db [_ path]]
-   (update db :locked-components (fn [comps]
-                                   (if (comps path)
-                                     (disj comps path)
-                                     (conj comps path))))))
+   (update db :locked-components #(common/toggle-in-set % path))))
 
 (reg-event-db
  :toggle-homebrew
@@ -2778,10 +2775,7 @@
  (fn [db [_ id]]
    (update db
            ::char5e/selected
-           (fn [s]
-             (if (get s id)
-               (disj s id)
-               (conj (or s #{}) id))))))
+           #(common/toggle-in-set % id))))
 
 (reg-event-db
  ::char5e/toggle-monster-filter-hidden
@@ -2789,9 +2783,7 @@
    (update-in db [::char5e/monster-filter-hidden? filter value] not)))
 
 (defn toggle-set [key set]
-  (if (get set key)
-    (disj set key)
-    (conj (or set #{}) key)))
+  (common/toggle-in-set set key))
 
 (defn toggle-character-spell-prepared [class spell-key character]
   (update-in
@@ -3050,8 +3042,8 @@
 
 (defn set-any-attunement [attunement]
   (if (empty? attunement)
-    (conj attunement :any)
-    (disj attunement :any)))
+    (conj (common/ensure-kw-set attunement) :any)
+    (common/safe-disj attunement :any)))
 
 (reg-event-db
  ::mi/toggle-attunement-value
@@ -3458,11 +3450,7 @@
  (fn [class [_ level spell-kw]]
    (update-in class
               [:spellcasting :spell-list level]
-              (fn [spells]
-                (let [spells (or spells #{})]
-                  (if (spells spell-kw)
-                    (disj spells spell-kw)
-                    (conj spells spell-kw)))))))
+              #(common/toggle-in-set % spell-kw))))
 
 (reg-event-db
  ::class5e/toggle-subclass-spellcasting
@@ -3646,19 +3634,13 @@
  ::feats5e/toggle-feat-ability-increase
  feat-interceptors
  (fn [feat [_ ability-key]]
-   (update feat :ability-increases (fn [s]
-                                     (if (s ability-key)
-                                       (disj s ability-key)
-                                       (conj s ability-key))))))
+   (update feat :ability-increases #(common/toggle-kw-set % ability-key))))
 
 (reg-event-db
  ::feats5e/toggle-ability-prereq
  feat-interceptors
  (fn [feat [_ ability-key]]
-   (update feat :prereqs (fn [s]
-                           (if (s ability-key)
-                             (disj s ability-key)
-                             (conj s ability-key))))))
+   (update feat :prereqs #(common/toggle-kw-set % ability-key))))
 
 (reg-event-db
  ::feats5e/toggle-path-prereq
@@ -3670,10 +3652,7 @@
  ::feats5e/toggle-spellcasting-prereq
  feat-interceptors
  (fn [feat]
-   (update feat :prereqs (fn [s]
-                           (if (s :spellcasting)
-                             (disj s :spellcasting)
-                             (conj s :spellcasting))))))
+   (update feat :prereqs #(common/toggle-kw-set % :spellcasting))))
 
 
 (reg-event-db
@@ -3736,9 +3715,7 @@
  ::race5e/toggle-language
  race-interceptors
  (fn [race [_ nm]]
-   (if (get-in race [:languages nm])
-     (update race :languages disj nm)
-     (update race :languages conj nm))))
+    (update race :languages #(common/toggle-in-set % nm))))
 
 (reg-event-db
  ::bg5e/toggle-tool-prof
@@ -5105,7 +5082,12 @@
  ::feats5e/set-feat
  feat-interceptors
  (fn [_ [_ feat]]
-   feat))
+   ;; Normalize on load: a homebrew feat can carry :ability-increases /
+   ;; :prereqs as a JSON vector of strings (["str" "con"]) - coerce to
+   ;; clean keyword sets so the builder never disjoins a PersistentVector.
+   (-> feat
+       (update :ability-increases common/ensure-kw-set)
+       (update :prereqs common/ensure-kw-set))))
 
 (reg-event-db
  ::race5e/set-race

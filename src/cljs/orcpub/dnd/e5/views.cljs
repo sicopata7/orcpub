@@ -5423,40 +5423,43 @@
     [starting-equipment-checkboxes background equip/misc-equipment]]])
 
 (defn feat-prereqs [feat]
-  [:div.m-b-20
-   [:div.f-s-24.f-w-b.m-b-10 "Prerequisites"]
-   [:div.flex.flex-wrap
-    [:div.m-r-20.m-b-10
-     [comps/labeled-checkbox
-      "The ability to cast at least one spell"
-      (get-in feat [:prereqs :spellcasting])
-      false
-      #(dispatch [::feats/toggle-spellcasting-prereq])]]
-    [:div
-     (doall
-      (map
-       (fn [{:keys [name key]}]
-         ^{:key key}
-         [:div.m-r-20.m-b-10
-          [comps/labeled-checkbox
-           (str name " 13 or higher")
-           (get-in feat [:prereqs key])
-           false
-           #(dispatch [::feats/toggle-ability-prereq key])]])
-       opt/abilities))]
-    [:div
-     (doall
-      (map
-       (fn [key]
-         ^{:key key}
-         [:div.m-r-20.m-b-10
-          (let [prop-key key]
+  ;; :prereqs can arrive from homebrew JSON as a vector of strings — read it
+  ;; with contains-kw? (name-tolerant, never invokes a vector as a function).
+  (let [prereqs (:prereqs feat)]
+    [:div.m-b-20
+     [:div.f-s-24.f-w-b.m-b-10 "Prerequisites"]
+     [:div.flex.flex-wrap
+      [:div.m-r-20.m-b-10
+       [comps/labeled-checkbox
+        "The ability to cast at least one spell"
+        (common/contains-kw? prereqs :spellcasting)
+        false
+        #(dispatch [::feats/toggle-spellcasting-prereq])]]
+      [:div
+       (doall
+        (map
+         (fn [{:keys [name key]}]
+           ^{:key key}
+           [:div.m-r-20.m-b-10
             [comps/labeled-checkbox
-             (str "Proficiency with " (name key) " armor")
-             (get-in feat [:prereqs prop-key])
+             (str name " 13 or higher")
+             (common/contains-kw? prereqs key)
              false
-             #(dispatch [::feats/toggle-ability-prereq prop-key])])])
-       armor/armor-types))]
+             #(dispatch [::feats/toggle-ability-prereq key])]])
+         opt/abilities))]
+      [:div
+       (doall
+        (map
+         (fn [key]
+           ^{:key key}
+           [:div.m-r-20.m-b-10
+            (let [prop-key key]
+              [comps/labeled-checkbox
+               (str "Proficiency with " (name key) " armor")
+               (common/contains-kw? prereqs prop-key)
+               false
+               #(dispatch [::feats/toggle-ability-prereq prop-key])])])
+         armor/armor-types))]
     [:div
      (doall
       (map
@@ -5468,41 +5471,44 @@
            (get-in feat [:path-prereqs :race key])
            false
            #(dispatch [::feats/toggle-path-prereq [:race key]])]])
-       @(subscribe [::races/races])))]]])
+       @(subscribe [::races/races])))]]]))
 
 (defn feat-ability-increase-options [feat]
-  [:div.m-b-20
-   [:div.f-s-18.f-w-b.m-b-10 "Ability Increase Options"]
-   [:div.flex.flex-wrap
-    (doall
-     (map
-      (fn [{:keys [name key]}]
-        ^{:key key}
-        [:div.m-r-20.m-b-10
-         [comps/labeled-checkbox
-          name
-          (get-in feat [:ability-increases key])
-          false
-          #(dispatch [::feats/toggle-feat-ability-increase key])]])
-      opt/abilities))]
-   [:div.m-r-20.m-b-10
-    [comps/labeled-checkbox
-     "You also gain proficiency in saving throws with the above chosen abilities"
-     (get-in feat [:ability-increases :saves?])
-     false
-     #(dispatch [::feats/toggle-feat-ability-increase :saves?])]]
-   [:div (let [increases (:ability-increases feat)
-               non-save (disj increases :saves?)]
-           (when (seq non-save)
-             (str "= \"Increase your "
-                  (common/list-print
-                   (map
-                    (comp :name opt/abilities-map)
-                    non-save)
-                   "or")
-                  " score by 1, to a maximum of 20."
-                  (when (increases :saves?)
-                    " You gain proficiency in the saves using the chosen ability.\""))))]])
+  ;; :ability-increases can arrive from homebrew JSON as a VECTOR of strings
+  ;; (["str" "con"]) — ensure-kw-set coerces it to a keyword set so the disj
+  ;; below and the toggle handler never hit ISet.-disjoin on a PersistentVector.
+  (let [increases (common/ensure-kw-set (:ability-increases feat))]
+    [:div.m-b-20
+     [:div.f-s-18.f-w-b.m-b-10 "Ability Increase Options"]
+     [:div.flex.flex-wrap
+      (doall
+       (map
+        (fn [{:keys [name key]}]
+          ^{:key key}
+          [:div.m-r-20.m-b-10
+           [comps/labeled-checkbox
+            name
+            (common/contains-kw? increases key)
+            false
+            #(dispatch [::feats/toggle-feat-ability-increase key])]])
+        opt/abilities))]
+     [:div.m-r-20.m-b-10
+      [comps/labeled-checkbox
+       "You also gain proficiency in saving throws with the above chosen abilities"
+       (contains? increases :saves?)
+       false
+       #(dispatch [::feats/toggle-feat-ability-increase :saves?])]]
+     [:div (let [non-save (common/safe-disj increases :saves?)]
+             (when (seq non-save)
+               (str "= \"Increase your "
+                    (common/list-print
+                     (map
+                      (comp :name opt/abilities-map)
+                      non-save)
+                     "or")
+                    " score by 1, to a maximum of 20."
+                    (when (contains? increases :saves?)
+                      " You gain proficiency in the saves using the chosen ability.\""))))]]))
 
 (defn feat-skill-proficiency [feat]
   [:div.m-b-20
@@ -7667,7 +7673,7 @@
                           used-conditions]
   (let [current-round (or current-round 0)
         remaining-conditions (remove
-                              (comp (disj used-conditions type) :key)
+                              (comp (common/safe-disj-raw used-conditions type) :key)
                               opt/conditions)]
     (when (seq remaining-conditions)
       [:div.flex.align-items-end

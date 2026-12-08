@@ -2452,9 +2452,12 @@
         ;; Normalize string :key VALUES to keywords (left behind in Datomic by
         ;; JSON PUTs / old tests) so every store and every Transit response is
         ;; consistent with the SRD keyword keys.
-        parsed (common/normalize-homebrew-key-values lookup parsed-raw)
-        shared-parsed (common/normalize-homebrew-key-values lookup shared-raw)
-        user-parsed (common/normalize-homebrew-key-values lookup user-raw)
+        ;; normalize-homebrew-set-fields: known SET fields (a feat's
+        ;; :ability-increases) left as JSON string arrays in old stores are
+        ;; coerced to keyword sets, so clients never disj a PersistentVector.
+        parsed (common/normalize-homebrew-set-fields (common/normalize-homebrew-key-values lookup parsed-raw))
+        shared-parsed (common/normalize-homebrew-set-fields (common/normalize-homebrew-key-values lookup shared-raw))
+        user-parsed (common/normalize-homebrew-set-fields (common/normalize-homebrew-key-values lookup user-raw))
         merged (merge-with merge parsed shared-parsed user-parsed)
         cleaned (clean-homebrew-data merged)]
     ;; One-time self-healing migration: persist each store back to Datomic when
@@ -2578,11 +2581,12 @@
         ;; Datomic (shared-custom / user:<username>) todas las :key sean
         ;; keywords consistentes con el SRD y global-content.
         data (clean-homebrew-data
-              (common/normalize-homebrew-key-values
-               lookup
-               (if (and (map? raw) (nil? transit-params))
-                 (rekey-to-global lookup raw)
-                 raw)))
+              (common/normalize-homebrew-set-fields
+               (common/normalize-homebrew-key-values
+                lookup
+                (if (and (map? raw) (nil? transit-params))
+                  (rekey-to-global lookup raw)
+                  raw))))
         username (:user identity)]
     (if-not (map? data)
       {:status 400

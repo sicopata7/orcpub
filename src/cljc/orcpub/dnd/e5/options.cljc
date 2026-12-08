@@ -3406,17 +3406,37 @@
    []
    props))
 
+(defn- ability-increase-names
+  "Set of BARE-NAME ability keywords in `ability-increases`: tolerates homebrew
+  JSON vectors ([\"str\" \"con\"]), keyword sets and maps, and strips namespaces
+  so homebrew :str matches ::character/str. nil -> #{}."
+  [ability-increases]
+  (into #{}
+        (comp (map common/key->kw)
+              (remove nil?)
+              (map #(keyword (clojure.core/name %))))
+        (common/ensure-kw-set ability-increases)))
+
+(defn- feat-ability-increases-without-saves
+  "The namespaced ability keys (from character/ability-keys) that the feat
+  increases, matched BY BARE NAME against ability-increases, so homebrew
+  [\"str\"] and builder #{::character/str} both work. Never disjoins a vector."
+  [ability-increases]
+  (let [names (ability-increase-names ability-increases)]
+    (into #{}
+          (filter #(contains? names (keyword (clojure.core/name %))))
+          character/ability-keys)))
+
 (defn feat-modifiers [key name description props ability-increases]
-  ;; ability-increases can arrive as a VECTOR from homebrew JSON ([:str :con]):
-  ;; coerce to set, otherwise clojure.set/intersection disjoins a PersistentVector.
-  (let [without-saves (sets/intersection (if (set? ability-increases) ability-increases (set ability-increases))
-                                         (into #{} character/ability-keys))]
+  ;; ability-increases can arrive as a VECTOR from homebrew JSON ([\"str\" \"con\"]):
+  ;; coerce to a set, otherwise clojure.set/intersection disjoins a PersistentVector.
+  (let [without-saves (feat-ability-increases-without-saves ability-increases)]
     (concat
      (plugin-modifiers props key)
      (if (= 1 (count without-saves))
        (let [ability-kw (first without-saves)
              ability-mod (modifiers/ability ability-kw 1)]
-         (if (:saves? ability-increases)
+         (if (common/contains-kw? ability-increases :saves?)
            [ability-mod
             (modifiers/saving-throws nil ability-kw)]
            [ability-mod]))
@@ -3426,8 +3446,7 @@
         :description description})])))
 
 (defn feat-selections [language-map spells-map spell-lists proficiency-weapons props ability-increases]
-  (let [without-saves (sets/intersection (if (set? ability-increases) ability-increases (set ability-increases))
-                                         (into #{} character/ability-keys))]
+  (let [without-saves (feat-ability-increases-without-saves ability-increases)]
     (reduce
      (fn [selections [k v]]
        (let [feat-selections (make-feat-selections language-map spells-map spell-lists proficiency-weapons k v)]
@@ -3435,7 +3454,7 @@
            (concat selections feat-selections)
            selections)))
      (if (< 1 (count without-saves))
-       [(if (:saves? ability-increases)
+       [(if (common/contains-kw? ability-increases :saves?)
           (ability-increase-selection
            without-saves
            1

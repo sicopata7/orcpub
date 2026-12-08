@@ -3265,7 +3265,7 @@ The boots regain 2 hours of flying capability for every 12 hours they aren’t i
         remove-custom-weapon-fields
         (update ::subtypes
                 (fn [s]
-                  (let [clean (disj (or s #{}) :other :all)]
+                  (let [clean (common/safe-disj-raw (common/safe-disj-raw (or s #{}) :other) :all)]
                     (if (get clean type)
                       (disj clean type)
                       (conj clean type))))))))
