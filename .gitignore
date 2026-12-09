@@ -46,3 +46,5 @@ __pycache__/
 .nrepl-port
 resources/public/js/compiled/
 
+
+.env.telegram

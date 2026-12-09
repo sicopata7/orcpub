@@ -1,0 +1,81 @@
+﻿name: Build & Deploy Orcpub2 to Oracle Cloud
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Configurar Leiningen
+        uses: DeLaGuardiola/setup-clojure@13.4
+        with:
+          lein: latest
+
+      - name: Cachear dependencias Maven y Leiningen
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2
+            ~/.lein
+          key: ${{ runner.os }}-lein-${{ hashFiles('**/project.clj') }}
+          restore-keys: |
+            ${{ runner.os }}-lein-
+
+      - name: Compilar ClojureScript (produccion) y Uberjar
+        run: |
+          if [ -f "prod.cljs.edn" ]; then
+            lein run -m figwheel.main -bo prod
+          else
+            lein cljsbuild once prod
+          fi
+          JS_SIZE=$(stat -c%s "resources/public/js/compiled/orcpub.js")
+          echo "Tamano orcpub.js compilado: $JS_SIZE bytes"
+          test "$JS_SIZE" -gt 500000
+          lein uberjar
+
+      - name: Subir orcpub.jar a Oracle Cloud
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: ${{ secrets.OCI_USER }}
+          key: ${{ secrets.OCI_SSH_KEY }}
+          source: "target/orcpub.jar"
+          target: "/tmp"
+          strip_components: 1
+
+      - name: Aplicar parche en caliente con rollback automatico
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: ${{ secrets.OCI_USER }}
+          key: ${{ secrets.OCI_SSH_KEY }}
+          script: |
+            set -e
+            cp /opt/orcpub/target/orcpub.jar /opt/orcpub/target/orcpub.jar.bak
+            mv /tmp/orcpub.jar /opt/orcpub/target/orcpub.jar
+            sudo systemctl restart orcpub-web
+            sleep 15
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18892/js/compiled/orcpub.js)
+            if [ "$STATUS" != "200" ]; then
+              echo "Fallo tras desplegar (HTTP $STATUS). Revirtiendo a orcpub.jar.bak..."
+              mv /opt/orcpub/target/orcpub.jar.bak /opt/orcpub/target/orcpub.jar
+              sudo systemctl restart orcpub-web
+              exit 1
+            fi
+            echo "Parche desplegado y verificado correctamente (HTTP $STATUS)."
