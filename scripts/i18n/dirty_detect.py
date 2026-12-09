@@ -21,11 +21,10 @@ ENGLISH_FUNC = [
     "instead", "also", "only", "any", "all", "both", "more", "most", "its",
     "their", "his", "her", "attack", "attacks", "weapon", "armor", "shield",
     "feature", "trait", "traits", "class", "race", "roll", "rolls", "die",
-    "dice", "modifier", "proficiency", "rest", "long", "short", "heal",
-    "healing", "gain", "gained", "choose", "chosen", "use", "used", "using",
+    "modifier", "proficiency", "rest", "long", "short", "heal",
+    "healing", "gain", "gained", "choose", "chosen",
     "may", "might", "would", "could", "shall", "should", "will", "not",
-    "or", "of", "to", "in", "on", "at", "by", "for", "as", "is", "are",
-    "was", "were", "be", "been", "am", "do", "does", "did", "done", "one",
+    "by", "for",
     "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
 ]
 ENGLISH_FUNC_SET = set(w.lower() for w in ENGLISH_FUNC)
@@ -65,8 +64,6 @@ TABLE_HEADERS = [
     r"tabla de (progresion|el|la)",
     r"dados de golpe por nivel",
     r"bonificador por competencia por nivel",
-    r"rasgos de clase",
-    r"por cada nivel de",
 ]
 TABLE_HEADER_RE = re.compile("|".join("(%s)" % h for h in TABLE_HEADERS), re.IGNORECASE)
 
