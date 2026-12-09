@@ -51,3 +51,4 @@ resources/public/js/compiled/
 data/
 profiles.clj
 resources/public/css/compiled/
+resources/homebrew/
