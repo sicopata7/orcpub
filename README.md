@@ -27,6 +27,7 @@
 - `[12]` Herramientas de **importación y migración desde DMV** (`dev/dmv_import.clj`, `scripts/import-dmv-characters.py`).
 - `[13]` **Ejecución oculta y automatización en Windows**: `orcpub.bat` / `scripts/orcpub-ctl.ps1` (tareas programadas ocultas), `scripts/run-hidden.vbs`, backups diarios (`backup.bat` → `backups/`), Tailscale Funnel gestionado.
 - `[14]` **Suite de certificación E2E automatizada** en `scripts/e2e/` (API + UI con Playwright), p.ej. `scripts/e2e/e2e_account_and_dedup.py` (cambio de contraseña, dedup ES/EN, usuarios, fichas y campaña).
+- `[15]` **Auditoría y limpieza de traducciones ES corruptas** (basura de tablas PDF/OCR y spanglish) sin regex palabra-por-palabra: `scripts/i18n/audit_dirty_translations.py` detecta entradas sucias en `translations_es.edn` y `homebrew/*.orcbrew` (comparado con el EN de `backups/`) y las exporta a `logs/pending_translations.json`; se retraducen por lotes desde el original en inglés a `logs/clean_translations_es.json`; `scripts/i18n/apply_and_validate_es.py` valida (sin palabras inglesas ni secuencias de tabla) e inyecta por spans sin tocar `:key`, validando la sintaxis con `clojure.edn/read-string` (`scripts/i18n/validate_edn.clj`). Tras editar el `.orcbrew`: `POST /api/homebrew/reload-dir` como DM y, si hubiera overrides obsoletos en `shared-custom`, `PUT /api/homebrew` con el contenido limpio. Verificación E2E: `scripts/e2e/e2e_i18n_clean_es.py`.
 
 ---
 
