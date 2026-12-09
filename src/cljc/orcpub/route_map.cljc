@@ -92,12 +92,14 @@
 (def register-route :register)
 (def register-page-route :register-page)
 (def my-account-page-route :my-account)
+(def campaigns-page-route :campaigns-page)
 (def verify-route :verify)
 (def verify-failed-route :verify-failed)
 (def verify-success-route :verify-success)
 (def re-verify-route :re-verify)
 (def verify-sent-route :verify-sent)
 (def login-route :login)
+(def homebrew-route :homebrew)
 (def login-page-route :login-page)
 (def follow-user-route :follow-user)
 (def character-pdf-route :character-pdf)
@@ -128,6 +130,7 @@
                   "re-verify" re-verify-route
                   "register" register-route
                   "login" login-route
+                  "homebrew" homebrew-route
                   "user" {"" user-route
                           "/email" user-email-route}
 
@@ -170,6 +173,7 @@
                                                                ["/" :character-id] dnd-e5-char-folder-character-route}}}
                           "character-summaries" dnd-e5-char-summary-list-route}}
                   "pages/" {"my-account" my-account-page-route
+                             "campaigns" campaigns-page-route
                             "register-page" register-page-route
                             "login-page" login-page-route
                             "reset-password-page" reset-password-page-route
@@ -206,6 +210,25 @@
 
 (defn path-for [& args]
   (apply bidi/path-for routes args))
+
+(defn safe-path-for
+  "Como path-for pero NUNCA lanza ExceptionInfo (Cannot form URI without a
+  value given for :id parameter): si algún parámetro nombrado es nil,
+  devuelve nil. Uso: (when-let [p (routes/safe-path-for route :id id)] ...).
+
+  OJO: (partition 2 params) devuelve LazySeq de vectores, NO IMapEntry,
+  así que (val %)/(key %) lanzan 'No protocol method IMapEntry.-val' en
+  ClojureScript — hay que usar (second %)/(first %). Firma mantenida como
+  [& args] con args = [route & params] para no romper los call sites."
+  [& args]
+  (let [route (first args)
+        params (rest args)]
+    (when (and route
+               (even? (count params))
+               (not-any? #(nil? (second %)) (partition 2 params)))
+      (try
+        (apply bidi/path-for routes args)
+        (catch #?(:clj Exception :cljs :default) _ nil)))))
 
 (defn match-route [path]
   (bidi/match-route routes path))

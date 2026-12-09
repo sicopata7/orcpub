@@ -3,6 +3,7 @@
             [orcpub.common :as common]
             [orcpub.entity-spec :as es]
             [orcpub.dice :as dice]
+            [orcpub.i18n :as i18n]
             [orcpub.dnd.e5.character :as char5e]
             [orcpub.dnd.e5.character.equipment :as char-equip5e]
             [orcpub.dnd.e5.options :as opt5e]
@@ -15,6 +16,74 @@
             [orcpub.dnd.e5.magic-items :as mi5e]
             [orcpub.dnd.e5.skills :as skill5e]
 ))
+
+;; ---------------------------------------------------------------------------
+;; Capa i18n de Presentación del PDF (PROMPT 4B).
+;; SOLO se traducen los VALORES volcados a los campos AcroForm y a las tarjetas
+;; de conjuro: los NOMBRES de los campos AcroForm de la plantilla, las :key
+;; internas y los datos persistidos en Datomic NO se tocan.
+;; - En :es (navegador por defecto) traduce via orcpub.i18n (overlay ES oficial).
+;; - En :en (JVM/tests) todo es identidad: fallback 100% al texto original EN.
+;; ---------------------------------------------------------------------------
+
+(defn- t-name
+  "Nombre EN -> ES via :by-name del overlay. En :en devuelve el original."
+  [x]
+  (if (string? x) (i18n/by-name x) x))
+
+(defn- t-ent
+  "Traduce por :key en `category` (overlay + glosario); fallback: `fallback`
+  traducido por by-name; si no hay nada, el fallback tal cual."
+  [category key fallback]
+  (i18n/t-label category key (t-name fallback)))
+
+(defn- t-ui
+  "Etiqueta de UI localizada (:es) o `fallback-en` (:en)."
+  [key fallback-en]
+  (i18n/t-label :ui key fallback-en))
+
+(defn- t-kw
+  "Keyword de mecánica (p.ej. :fire) -> texto localizado; en :en, (name k).
+  Strings pasan por by-name."
+  [category k]
+  (if (keyword? k)
+    (let [v (i18n/t category k)]
+      (if (and (string? v) (not= v (name k)))
+        v
+        (let [v2 (i18n/t :conditions k)]
+          (if (and (string? v2) (not= v2 (name k))) v2 v))))
+    (t-name k)))
+
+(defn- name-to-kw-safe
+  "String EN -> keyword para buscar en el overlay por :key; nil si no es string."
+  [s]
+  (when (string? s) (common/name-to-kw s)))
+
+(defn- trait-desc
+  "Descripcion localizada de un rasgo/acccion: en :es usa el texto oficial del
+  overlay (:features por :key); si no hay, la descripcion calculada (disp5e)."
+  [trait]
+  (or (when (i18n/es?) (some-> (:key trait) (i18n/overlay-text :features)))
+      (disp5e/action-description trait)))
+
+(defn- equip-name
+  "Nombre de equipo localizado: overlay :equipment por key; fallback by-name
+  del nombre EN; si no, el nombre tal cual."
+  [equipment-map kw]
+  (let [en (disp5e/equipment-name equipment-map kw)]
+    (i18n/t-label :equipment kw (t-name en))))
+
+(defn- translate-card-spell
+  "Traduce SOLO los campos de presentación de un conjuro para las tarjetas PDF
+  (el servidor las dibuja desde :custom-spells). Keys y mecánicas intactas.
+  En :en es identidad sobre nombre/escuela."
+  [spell]
+  (let [k (:key spell)]
+    (cond-> spell
+      (:name spell) (update :name #(i18n/t-label :spells k %))
+      true (update :school #(i18n/t-label :schools %
+                                         (if (keyword? %) (common/safe-capitalize-kw %) (common/safe-capitalize %))))
+      (and (i18n/es?) k) (update :description #(or (i18n/overlay-text :spells k) %)))))
 
 (defn entity-vals [built-char kws]
   (reduce
@@ -31,8 +100,8 @@
     (fn [cls-key]
       (let [{:keys [class-name class-level subclass-name]} (levels cls-key)]
         (if (empty? subclass-name)
-          (str class-name " (" class-level ")")
-          (str class-name " [" subclass-name "] (" class-level ")"))))
+          (str (t-ent :classes (name-to-kw-safe class-name) class-name) " (" class-level ")")
+          (str (t-ent :classes (name-to-kw-safe class-name) class-name) " [" (t-ent :subclasses (name-to-kw-safe subclass-name) subclass-name) "] (" class-level ")"))))
     classes)))
 
 (defn ability-related-bonuses [suffix vals]
@@ -68,7 +137,7 @@
 (defn trait-string [nm desc]
   ;; Handle nil name gracefully - use description start or placeholder
   (let [desc-str (when (and (string? desc) (not (s/blank? desc))) desc)
-        display-name (or nm
+        display-name (or (t-name nm)
                          (when desc-str (str (subs desc-str 0 (min 30 (count desc-str))) "..."))
                          "(Unnamed Trait)")]
     (str display-name ". " (common/sentensize desc-str))))
@@ -78,7 +147,7 @@
    "\n\n"
    (map
     (fn [{:keys [name description summary page source] :as trait}]
-      (trait-string name (disp5e/action-description trait)))
+      (trait-string (t-ent :features (:key trait) name) (trait-desc trait)))
     traits)))
 
 (defn actions-string [title actions]
@@ -90,7 +159,8 @@
       "\n\n"
       (map
        (fn [action]
-         (trait-string (:name action) (common/sentensize (disp5e/action-description action))))
+         (trait-string (t-ent :features (:key action) (:name action))
+                        (common/sentensize (trait-desc action))))
        actions)))))
 
 (defn vec-trait [nm items]
@@ -102,9 +172,9 @@
 (defn resistance-strings [resistances]
   (map
    (fn [{:keys [value qualifier]}]
-     (str (if value (name value) "(unknown)")
+     (str (if value (t-kw :damage value) "(unknown)")
           (when qualifier
-            (str "(" qualifier ")"))))
+            (str "(" (t-name qualifier) ")"))))
    resistances))
 
 (defn features-and-traits-header [built-char]
@@ -117,12 +187,12 @@
     (s/join
      "\n"
      (remove nil?
-             [(when (and darkvision (pos? darkvision)) (str "Darkvision: " darkvision " ft."))
-              (when (> (count crit-values) 1) (str "Critical Hits: " (char5e/crit-values-str built-char)))
-              (vec-trait "Damage Resistances" (resistance-strings damage-resistances))
-              (vec-trait "Damage Immunities" (resistance-strings damage-immunities))
-              (vec-trait "Condition Immunities" (resistance-strings condition-immunities))
-              (vec-trait "Immunities" (resistance-strings immunities))]))))
+             [(when (and darkvision (pos? darkvision)) (str (t-ui :darkvision "Darkvision") ": " darkvision (t-ui :ft " ft.")))
+              (when (> (count crit-values) 1) (str (t-ui :critical-hits "Critical Hits") ": " (char5e/crit-values-str built-char)))
+              (vec-trait (t-ui :damage-resistances "Damage Resistances") (resistance-strings damage-resistances))
+              (vec-trait (t-ui :damage-immunities "Damage Immunities") (resistance-strings damage-immunities))
+              (vec-trait (t-ui :condition-immunities "Condition Immunities") (resistance-strings condition-immunities))
+              (vec-trait (t-ui :immunities "Immunities") (resistance-strings immunities))]))))
 
 (defn traits-fields [built-char]
   (let [traits-by-type (group-by :type (es/entity-val built-char :traits))
@@ -145,14 +215,16 @@
                                (s/join
                                 "\n\n"
                                 (remove nil?
-                                        [(actions-string "----------Bonus Actions----------" bonus-actions)
-                                         (actions-string "---------------Actions--------------" actions)
-                                         (actions-string "-------------Reactions-------------" reactions)
-                                         (actions-string "-----------Other Traits------------" traits)]))
+                                        [(actions-string (str "----------" (t-ui :bonus-actions "Bonus Actions") "----------") bonus-actions)
+                                         (actions-string (str "---------------" (t-ui :actions "Actions") "--------------") actions)
+                                         (actions-string (str "-------------" (t-ui :reactions "Reactions") "-------------") reactions)
+                                         (actions-string (str "-----------" (t-ui :other-traits "Other Traits") "------------") traits)]))
                                traits-str))}))
 
 (defn attack-string [attack]
-  (str "- " (trait-string (:name attack) (disp5e/attack-description attack))))
+  (str "- " (trait-string (t-ent :features (:key attack) (:name attack))
+                           (or (when (i18n/es?) (some-> (:key attack) (i18n/overlay-text :features)))
+                               (disp5e/attack-description attack)))))
 
 (defn attacks-string [attacks]
   (s/join
@@ -197,8 +269,8 @@
                    (map
                    (fn [[kw {count ::char-equip5e/quantity}]]
                      (if (> count 1)
-                       (str (disp5e/equipment-name equipment-map kw) " x" count )
-                       (str (disp5e/equipment-name equipment-map kw))
+                       (str (equip-name equipment-map kw) " x" count )
+                       (str (equip-name equipment-map kw))
                        )
                      )
                    (filter
@@ -208,7 +280,7 @@
                   "\n"
                   (map
                    (fn [[kw {count ::char-equip5e/quantity}]]
-                     (str (disp5e/equipment-name equipment-map kw) " (" count ")"))
+                     (str (equip-name equipment-map kw) " (" count ")"))
                    (merge
                     (apply dissoc treasure coin-keys)
                     unequipped-items)))})))
@@ -242,7 +314,7 @@
                   "\n"
                   (map
                    (fn [[kw {count ::char-equip5e/quantity}]]
-                     (str (disp5e/equipment-name mi5e/all-equipment-map kw) " (" count ")"))
+                     (str (equip-name mi5e/all-equipment-map kw) " (" count ")"))
                    (merge
                     (apply dissoc treasure coin-keys)
                     unequipped-items)))})))
@@ -360,16 +432,18 @@
                                  (map :key))
         custom-spells (sequence
                        (comp
-                        (keep plugin-spells-map)
-                        (map #(select-keys % [:name
-                                              :key
-                                              :school
-                                              :description
-                                              :level
-                                              :components
-                                              :range
-                                              :casting-time
-                                              :duration])))
+                        (keep (fn [k] (or (plugin-spells-map k) (spells-map k))))
+                        (map (fn [s]
+                                 (translate-card-spell
+                                  (select-keys s [:name
+                                                  :key
+                                                  :school
+                                                  :description
+                                                  :level
+                                                  :components
+                                                  :range
+                                                  :casting-time
+                                                  :duration])))))
                        filtered-spell-keys)]
     (reduce
      (fn [m {:keys [key ability qualifier class]}]
@@ -408,11 +482,11 @@
       (map-indexed
        (fn [i {:keys [ability classes spells]}]
          (let [suffix (str "-" (inc i))
-               class-header {(keyword (str "spellcasting-class" suffix)) (s/join ", " classes)}]
+               class-header {(keyword (str "spellcasting-class" suffix)) (s/join ", " (map #(i18n/t-label :classes % (if (keyword? %) (str %) (t-name %))) classes))}]
            [(if ability
               (merge
                class-header
-               {(keyword (str "spellcasting-ability" suffix)) (:name (opt5e/abilities-map ability))
+               {(keyword (str "spellcasting-ability" suffix)) (i18n/t-label :abilities ability (:name (opt5e/abilities-map ability)))
                 (keyword (str "spell-save-dc" suffix)) (save-dc-fn ability)
                 (keyword (str "spell-attack-bonus" suffix)) (common/bonus-str (attack-mod-fn ability))})
               class-header)
@@ -424,11 +498,11 @@
                    {(keyword (str "spells-" level "-" (inc spell-index) suffix))
                     (let [spell-key (:key spell)
                           spell-data (spells-map spell-key)
-                          spell-name (or (:name spell-data)
+                          spell-name (i18n/t-label :spells spell-key (or (:name spell-data)
                                          (when spell-key (name spell-key))
-                                         "(Unknown Spell)")
+                                         "(Unknown Spell)"))
                           qualifier (:qualifier spell)]
-                      (str spell-name (when qualifier (str " (" qualifier ")"))))})
+                      (str spell-name (when qualifier (str " (" (t-name qualifier) ")"))))})
                  spells)
                 {(keyword (str "spell-slots-" level suffix))
                  (spell-slots level)}))
@@ -456,17 +530,17 @@
                        spells-map
                        plugin-spells-map)))
 
-(defn profs-paragraph [profs prof-map title]
+(defn profs-paragraph [profs prof-map title category]
   (when (seq profs)
     (str
      title
-     " Proficiencies: "
+     ": "
      (s/join "; " (map (fn [p]
                          (let [prof (if p (prof-map p) nil)]
                            (cond
-                             (:name prof) (:name prof)
-                             (keyword? p) (s/capitalize (name p))
-                             (string? p) (s/capitalize p)
+                             (:name prof) (t-ent category p (:name prof))
+                             (keyword? p) (t-ent category p (s/capitalize (name p)))
+                             (string? p) (t-ent category p (s/capitalize p))
                              :else "(unknown)")))
                        (sort (remove nil? profs)))))))
 
@@ -479,15 +553,15 @@
      "\n\n"
      (remove
       nil?
-      [(profs-paragraph (map first tool-profs) equip5e/tools-map "Tool")
-       (profs-paragraph weapon-profs weapon5e/weapons-map "Weapon")
-       (profs-paragraph armor-profs armor5e/armor-map "Armor")
-       (profs-paragraph languages language-map "Language")]))))
+      [(profs-paragraph (map first tool-profs) equip5e/tools-map (t-ui :tool-proficiencies "Tool Proficiencies") :equipment)
+       (profs-paragraph weapon-profs weapon5e/weapons-map (t-ui :weapon-proficiencies "Weapon Proficiencies") :weapons)
+       (profs-paragraph armor-profs armor5e/armor-map (t-ui :armor-proficiencies "Armor Proficiencies") :armor)
+       (profs-paragraph languages language-map (t-ui :languages "Languages") :languages)]))))
 
 (defn damage-str [die die-count mod damage-type]
   (str (dice/dice-string die-count die mod)
        (when damage-type
-         (str " " (if (keyword? damage-type) (name damage-type) (str damage-type))))))
+         (str " " (t-kw :damage damage-type)))))
 
 (defn attacks-and-spellcasting-fields 
   "For each weapon, we are creating a new map with the name, the attack bonus, and the damage.
@@ -509,14 +583,14 @@
                          (let [versatile (:versatile weapon)
                                normal-damage-modifier (char5e/best-weapon-damage-modifier built-char weapon false)
                                finesse-damage-modifier (char5e/weapon-damage-modifier built-char weapon true)
-                               normal {:name (:name weapon)
+                               normal {:name (t-ent :weapons (:key weapon) (:name weapon))
                                        :attack-bonus (char5e/best-weapon-attack-modifier built-char weapon)
                                        :damage (damage-str damage-die damage-die-count normal-damage-modifier damage-type)}]
                            (remove
                             nil?
                             [normal
                              (when (:versatile weapon)
-                               {:name (str (:name weapon) " (two-handed)")
+                               {:name (str (t-ent :weapons (:key weapon) (:name weapon)) " " (t-ui :two-handed "(two-handed)"))
                                 :attack-bonus (char5e/weapon-attack-modifier built-char weapon false)
                                 :damage (damage-str (:damage-die versatile) (:damage-die-count versatile) normal-damage-modifier damage-type)})])))
                        (remove
@@ -528,7 +602,7 @@
         number-of-attacks (char5e/number-of-attacks built-char)]
 
     (apply merge
-     {:attacks-and-spellcasting (str "Number of Attacks: " number-of-attacks "\n"
+     {:attacks-and-spellcasting (str (t-ui :number-of-attacks "Number of Attacks") ": " number-of-attacks "\n"
                                      (s/join "\n"
                                         (concat (map
                                                  attack-string
@@ -624,10 +698,15 @@
                             (s/join "\n"))
         speed (speed built-char)]
     (merge
-     {:race (str race (when subrace (str "/" subrace)))
-      :alignment (char5e/alignment built-char)
+     {:race (str (t-ent :races (name-to-kw-safe race) race)
+            (when subrace (str "/" (t-ent :subraces (name-to-kw-safe subrace) subrace))))
+      :alignment (let [al (char5e/alignment built-char)]
+                  (if (s/blank? (str al))
+                    al
+                    (i18n/t-label :alignments (keyword (s/replace (s/lower-case (str al)) #"\s+" "-")) (str al))))
       :class-level (class-string classes levels)
-      :background (char5e/background built-char)
+      :background (let [bg (char5e/background built-char)]
+                 (t-ent :backgrounds (name-to-kw-safe bg) bg))
       :prof-bonus (common/bonus-str (es/entity-val built-char :prof-bonus))
       :ac current-armor-class
       :hd total-hit-dice
@@ -653,7 +732,8 @@
       :skin (char5e/skin built-char)
       :hair (char5e/hair built-char)
       :image-url (char5e/image-url built-char)
-      :image-url-failed (char5e/image-url-failed built-char)
+      :pdf-lang (name (i18n/current-lang))
+       :image-url-failed (char5e/image-url-failed built-char)
       :faction-image-url (char5e/faction-image-url built-char)
       :faction-image-url-failed (char5e/faction-image-url-failed built-char)
       :faction-name (char5e/faction-name built-char)

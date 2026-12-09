@@ -2,7 +2,8 @@
   (:require [orcpub.route-map :as routes]
             [clojure.string :as s]
             [orcpub.fork.branding :as branding]
-            [orcpub.fork.splash :as splash]))
+            [orcpub.fork.splash :as splash]
+            #?(:cljs [re-frame.core :as re-frame])))
 
 (defn style [style]
   #?(:cljs style)
@@ -19,8 +20,9 @@
 
 (defn splash-page-button
   "Render a splash page button. If handler is provided, uses on-click;
-   otherwise resolves route (keyword = path-for, string = raw href)."
-  [title icon route & [handler]]
+   otherwise resolves route (keyword = path-for, string = raw href).
+   `no-prefix?` skips the \"D&D 5e \" title prefix (e.g. for Campañas)."
+  [title icon route & [handler no-prefix?]]
   [:a.splash-button
    (let [cfg {:style (style {:text-decoration :none
                              :color "#f0a100"})}]
@@ -40,7 +42,9 @@
     [:div
      (svg-icon-2 icon 64 "dark")
      [:div
-      [:span.splash-button-title-prefix "D&D 5e "] [:span title]]]]])
+      (when-not no-prefix?
+        [:span.splash-button-title-prefix "D&D 5e "])
+      [:span title]]]]])
 
 (def orange-style
   {:color :orange})
@@ -89,7 +93,13 @@
       (splash-page-button
        "Homebrew Content"
        "beer-stein"
-       routes/dnd-e5-my-content-route)]
+       routes/dnd-e5-my-content-route)
+      (splash-page-button
+       "Campañas"
+       "compass"
+       routes/campaigns-page-route
+       #?(:cljs #(re-frame/dispatch [:route routes/campaigns-page-route]))
+       true)]
      [:div
       {:style (style
                {:display :flex

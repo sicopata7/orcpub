@@ -5,7 +5,8 @@
   (:require [orcpub.modifiers :as mod]
             [orcpub.route-map :as routes]
             [clojure.string :as s]
-            #?(:cljs [re-frame.core :refer [dispatch]])))
+            #?(:cljs [re-frame.core :refer [dispatch]])
+            #?(:cljs [cljs.reader :as reader])))
 
 ;; -- URL helpers (CLJS-only: depend on js/window.location) --
 
@@ -15,7 +16,7 @@
      [path]
      (if (and js/window.location
               (s/starts-with? js/window.location.href "http://localhost"))
-       (str "http://localhost:8890" (when (not (s/starts-with? path "/")) "/") path)
+       path
        path)))
 
 #?(:cljs
@@ -26,12 +27,31 @@
 
 ;; -- Auth --
 
-(defn auth-headers
-  "Returns Authorization header map from db. Handles nil token gracefully."
+(defn auth-token
+  "Single source of truth for the JWT: app-db [:user-data :token], with a
+   fallback to the localStorage \"user\" cache (written by
+   user->local-store) when app-db has lost it. Returns nil when there is
+   no session. Used by EVERY authenticated request, including
+   GET/PUT /api/homebrew, so they all send the exact same header format."
   [db]
-  (let [token (-> db :user-data :token)]
+  (or (-> db :user-data :token)
+      #?(:cljs
+         (try
+           (some-> js/window.localStorage
+                   (.getItem "user")
+                   (reader/read-string)
+                   :token)
+           (catch js/Object _ nil))
+         :clj nil)))
+
+(defn auth-headers
+  "Returns Authorization header map from db (Bearer scheme, as expected by
+   the backend check-auth interceptor, which accepts both \"Bearer <jwt>\"
+   and \"Token <jwt>\"). Handles nil token gracefully."
+  [db]
+  (let [token (auth-token db)]
     (if token
-      {"Authorization" (str "Token " token)}
+      {"Authorization" (str "Bearer " token)}
       {})))
 
 ;; -- Error helpers --

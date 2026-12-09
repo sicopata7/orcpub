@@ -15,7 +15,7 @@
    ;; "0.0.0.0") when the host needs to reach the dev server by IP — e.g. a Windows
    ;; browser hitting a WSL VM, where localhost-forwarding can be flaky. Defaults to
    ;; loopback so nothing is exposed to the LAN unless you opt in.
-   ::http/host (or (environ/env :orcpub-http-host) "localhost")
+   ::http/host (or (environ/env :orcpub-http-host) "0.0.0.0")
    ;; do not block thread that starts web server
    ::http/join? false
    ;; Routes can be a function that resolve routes,
@@ -39,7 +39,7 @@
    ::http/enable-session false  ; Disable default session handling if not needed
    ::http/port (let [port-str (or (System/getenv "PORT") "8890")]
                  (try
-                   (Integer/parseInt port-str)
+                   (Integer/parseInt (clojure.string/trim port-str))
                    (catch NumberFormatException e
                      (throw (ex-info "Invalid PORT environment variable. Expected a number."
                                      {:error :invalid-port

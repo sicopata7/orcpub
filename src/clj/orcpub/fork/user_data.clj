@@ -17,14 +17,15 @@
 (defn enrich-response
   "Add fork-specific fields to the user API response map.
    `data` is the base response, `user` is the full Datomic entity."
-  [data _user]
-  data)
+  [data user]
+  (assoc data :role (or (:orcpub.user/role user) "Jugador")))
 
 ;; ─── Registration Defaults ─────────────────────────────────────
-;; No-op by default. Forks override to set initial attribute values
-;; for newly registered users.
+;; Default Datomic attributes for newly registered users. Web
+;; registration always creates a "Jugador"; promotion to "DM" is an
+;; explicit administrative action.
 
 (defn registration-defaults
   "Default Datomic attributes for newly registered users."
   []
-  {})
+  {:orcpub.user/role "Jugador"})

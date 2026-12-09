@@ -117,7 +117,8 @@
   (str js/window.location.protocol "//"
        js/window.location.hostname
        (when-let [p js/window.location.port] (when (seq p) (str ":" p)))
-       (routes/path-for routes/dnd-e5-char-page-route :id id)))
+       (or (routes/safe-path-for routes/dnd-e5-char-page-route :id id)
+           (str "/pages/dnd/5e/characters/" id))))
 
 (defn- exec-copy-fallback!
   "Clipboard copy for non-secure contexts where navigator.clipboard is

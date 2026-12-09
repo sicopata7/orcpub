@@ -31,6 +31,12 @@
           (try
             @(d/transact connection schema/all-schemas)
             (println "Successfully initialized database schema")
+            ;; Import local .orcbrew files (HOMEBREW_DIR, default "homebrew/")
+            ;; into the global homebrew library on EVERY boot: sync-homebrew-dir!
+            ;; merges them (merge-with merge) with what is already stored, so
+            ;; web-uploaded content is never deleted and new files in homebrew/
+            ;; are always incorporated.
+            (schema/sync-homebrew-dir! connection)
             (catch Exception e
               (throw (ex-info "Failed to initialize database schema. The database may be in an inconsistent state."
                               {:error :schema-initialization-failed

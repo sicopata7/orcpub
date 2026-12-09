@@ -52,6 +52,7 @@
                  [org.slf4j/slf4j-simple "1.7.21"]
                  [buddy/buddy-auth "3.0.323"]
                  [buddy/buddy-hashers "2.0.167"]
+                 
                  [reloaded.repl "0.2.3"]
                  [bidi "2.1.6"]
 
@@ -70,6 +71,7 @@
                  [environ "1.2.0"]
 
                  [pdfkit-clj "0.1.7"]
+                 [com.h2database/h2 "1.4.197"]
                  ;; datomock fork with Datomic Pro 1.0.6527+ compatibility (new transact signature)
                  ;; Original vvvvalvalval/datomock 0.2.0 causes AbstractMethodError with Datomic Pro
                  [org.clojars.favila/datomock "0.2.2-favila1"]
@@ -325,7 +327,9 @@
              ;; dev/ is included so user.clj is on the classpath.
              ;; This does NOT affect production — uberjar uses :uberjar profile only.
              :init-db      {:source-paths ["src/clj" "src/cljc" "dev"]
-                            :prep-tasks   ^:replace []}
+                            :prep-tasks   ^:replace []
+                            :db-uri       "datomic:free://localhost:4335/orcpub?mode=embedding"}
+
              ;; Use like: lein with-profile +start-server repl
              :start-server {:repl-options {:init-ns user
                                            :init    (start-server)}}})
