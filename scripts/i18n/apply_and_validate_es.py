@@ -11,7 +11,10 @@
 3. Re-parsea ambos archivos con el parser EDN (y luego se valida con
    clojure.edn/read-string desde validate_edn.clj).
 
-Uso: python scripts/i18n/apply_and_validate_es.py [--dry-run]
+Uso: python scripts/i18n/apply_and_validate_es.py [--dry-run] [--clean RUTA_JSON]
+
+Los spans se toman siempre de logs/pending_translations.json (auditoria mas
+reciente) por id: las entradas ya aplicadas en rondas anteriores se omiten.
 """
 import json, os, shutil, sys
 from collections import Counter
@@ -22,6 +25,7 @@ import dirty_detect as dd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CLEAN = os.path.join(ROOT, "logs", "clean_translations_es.json")
+PEND = os.path.join(ROOT, "logs", "pending_translations.json")
 TRANS = os.path.join(ROOT, "resources", "public", "i18n", "translations_es.edn")
 ORC = os.path.join(ROOT, "homebrew", "all-content-es.orcbrew")
 BACKUPS = os.path.join(ROOT, "backups")
@@ -40,11 +44,33 @@ def write(p, s):
 
 def main():
     dry = "--dry-run" in sys.argv
-    clean = json.load(open(CLEAN, encoding="utf-8"))
+    clean_path = CLEAN
+    if "--clean" in sys.argv:
+        clean_path = sys.argv[sys.argv.index("--clean") + 1]
+    clean = json.load(open(clean_path, encoding="utf-8"))
+    pending = {}
+    if os.path.exists(PEND):
+        for p in json.load(open(PEND, encoding="utf-8")):
+            pending[p["id"]] = p
+    # quedarnos solo con entradas aun pendientes, con spans frescos
+    fresh = []
+    skipped = 0
+    for c in clean:
+        p = pending.get(c["id"])
+        if p is None:
+            skipped += 1
+            continue
+        c = dict(c)
+        for k in ("target", "section", "key", "nombre_span", "texto_span", "path"):
+            if p.get(k) is not None or k in ("nombre_span", "texto_span"):
+                c[k] = p.get(k)
+        fresh.append(c)
+    print("clean: %d entradas | aun pendientes: %d | ya aplicadas (omitidas): %d"
+          % (len(clean), len(fresh), skipped))
 
     # 1) Validacion
     valid, invalid = [], []
-    for c in clean:
+    for c in fresh:
         ok1, p1 = dd.validate_clean(c.get("es_name") or "")
         ok2, p2 = dd.validate_clean(c.get("es_text") or "")
         if ok1 and ok2:
