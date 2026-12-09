@@ -6,7 +6,6 @@ on:
       - main
       - master
       - develop
-      - develop
   workflow_dispatch:
 
 jobs:
@@ -24,10 +23,13 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Configurar Leiningen
-        uses: DeLaGuardiola/setup-clojure@13.4
-        with:
-          lein: latest
+      - name: Verificar o instalar Leiningen
+        run: |
+          if ! command -v lein >/dev/null 2>&1; then
+            sudo curl -fsSL https://raw.githubusercontent.com/technomancy/leiningen/stable/bin/lein -o /usr/local/bin/lein
+            sudo chmod +x /usr/local/bin/lein
+          fi
+          lein version
 
       - name: Cachear dependencias Maven y Leiningen
         uses: actions/cache@v4
@@ -51,23 +53,20 @@ jobs:
           test "$JS_SIZE" -gt 500000
           lein uberjar
 
-      - name: Subir orcpub.jar a Oracle Cloud
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.OCI_HOST }}
-          username: ${{ secrets.OCI_USER }}
-          key: ${{ secrets.OCI_SSH_KEY }}
-          source: "target/orcpub.jar"
-          target: "/tmp"
-          strip_components: 1
+      - name: Subir y desplegar orcpub.jar en Oracle Cloud
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          trap 'rm -f ~/.ssh/oci_deploy' EXIT
+          printf '%s\n' "$OCI_SSH_KEY" | tr -d '\r' > ~/.ssh/oci_deploy
+          chmod 600 ~/.ssh/oci_deploy
 
-      - name: Aplicar parche en caliente con rollback automatico
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.OCI_HOST }}
-          username: ${{ secrets.OCI_USER }}
-          key: ${{ secrets.OCI_SSH_KEY }}
-          script: |
+          scp -i ~/.ssh/oci_deploy -o StrictHostKeyChecking=no target/orcpub.jar "${OCI_USER}@${OCI_HOST}:/tmp/orcpub.jar"
+
+          ssh -i ~/.ssh/oci_deploy -o StrictHostKeyChecking=no "${OCI_USER}@${OCI_HOST}" '
             set -e
             cp /opt/orcpub/target/orcpub.jar /opt/orcpub/target/orcpub.jar.bak
             mv /tmp/orcpub.jar /opt/orcpub/target/orcpub.jar
@@ -81,3 +80,4 @@ jobs:
               exit 1
             fi
             echo "Parche desplegado y verificado correctamente (HTTP $STATUS)."
+          '
