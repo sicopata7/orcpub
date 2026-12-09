@@ -3,7 +3,10 @@
             [clojure.string :as str]
             [clojure.java.io :as io]))
 
-(def default-datomic-uri "datomic:dev://localhost:4334/orcpub")
+;; Default URI for local production-like setup: Datomic Pro transactor
+;; running on localhost:4336 (dev protocol, H2 storage on 4337) with
+;; real on-disk persistence under data-pro/. Override via DATOMIC_URL.
+(def default-datomic-uri "datomic:dev://localhost:4336/orcpub")
 
 (defn read-secret
   "Read a Docker secret from /run/secrets/<name>, or nil if not mounted.
@@ -31,6 +34,16 @@
   (or (read-secret "signature")
       (env :signature)
       (some-> (System/getenv "SIGNATURE") not-empty)))
+
+(defn allow-register-role?
+  "When true, POST /register accepts an optional \"role\" parameter and creates
+   the user with that role (Admin/DM/Jugador). Intended ONLY for local E2E tests
+   and admin bootstrap tooling — must never be enabled in production, otherwise
+   anyone could self-register as DM. Controlled via ALLOW_REGISTER_ROLE=true."
+  []
+  (= "true" (str/lower-case (or (env :allow-register-role)
+                                (some-> (System/getenv "ALLOW_REGISTER_ROLE") not-empty)
+                                ""))))
 
 (defn get-datomic-uri
   "Return the Datomic URI from the environment or the default.
