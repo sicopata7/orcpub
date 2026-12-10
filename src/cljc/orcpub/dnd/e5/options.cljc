@@ -2569,21 +2569,23 @@
                    (tool-prof-modifiers (keys tool)))}))))
 
 (defn total-levels-prereq [level & [class-key]]
-  (fn [c] (>= (if class-key
-                ((character/class-level-fn c) class-key)
-                (character/total-levels c))
-              level)))
+  (let [level (modifiers/norm-level level)]
+    (fn [c]
+      (let [cur (modifiers/norm-level (if class-key
+                                        ((character/class-level-fn c) class-key)
+                                        (character/total-levels c)))]
+        (or (nil? level) (and cur (>= cur level)))))))
 
 (defn total-levels-prereq-2 [level & [class-key]]
-  (fn [c]
-    (and c
-         (character/class-level-fn c)
-         level
-         (>= (or (if class-key
-                   ((character/class-level-fn c) class-key)
-                   (character/total-levels c))
-                 0)
-             (or level 0)))))
+  (let [level (modifiers/norm-level level)]
+    (fn [c]
+      (and c
+           (character/class-level-fn c)
+           level
+           (let [cur (modifiers/norm-level (if class-key
+                                             ((character/class-level-fn c) class-key)
+                                             (character/total-levels c)))]
+             (and cur (>= cur level)))))))
 
 
 (defn total-levels-option-prereq [level & [class-key]]

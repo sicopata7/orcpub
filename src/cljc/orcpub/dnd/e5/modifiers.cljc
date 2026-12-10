@@ -219,12 +219,27 @@
                                                           :class-level level
                                                           :hit-die hit-die})))
 
+(defn norm-level
+  "Normaliza un nivel a entero: acepta enteros, numeros, strings numericos
+  (p.ej. \"8\" -> 8, habitual en .orcbrew JSON) y nil de forma segura.
+  Devuelve nil si no se puede interpretar como numero."
+  [x]
+  (cond
+    (nil? x) nil
+    (integer? x) x
+    (number? x) (long x)
+    (string? x) #?(:clj (try (Long/parseLong (s/trim x)) (catch Exception _ nil))
+                   :cljs (let [n (js/parseInt (s/trim x) 10)]
+                           (if (js/isNaN n) nil n)))
+    :else nil))
+
 (defn enough-levels? [class-key total-levels class-level level]
-  (or (nil? level)
-      (>= (if class-key
-            (class-level class-key)
-            total-levels)
-          level)))
+  (let [level (norm-level level)
+        cur (norm-level (if class-key
+                         (class-level class-key)
+                         total-levels))]
+    (or (nil? level)
+        (and cur (>= cur level)))))
 
 (defn add-spell [spells-known level {:keys [class key] :as cfg}]
   (update-in
@@ -296,13 +311,17 @@
   (mods/cum-sum-mod ?spell-attack-modifier-bonus bonus))
 
 (defn trait-cfg [{:keys [name description class-key level summary page conditions source] :as cfg}]
-  (let [class-key? (not (nil? class-key))]
+  (let [class-key? (not (nil? class-key))
+        level (norm-level level)]
     (mods/modifier ?traits
                    (if (or (nil? level)
-                           (>= (if class-key?
-                                 (?class-level class-key)
-                                 ?total-levels)
-                               level))
+                           (and (norm-level (if class-key?
+                                             (?class-level class-key)
+                                             ?total-levels))
+                                (>= (norm-level (if class-key?
+                                                  (?class-level class-key)
+                                                  ?total-levels))
+                                    level)))
                      (conj
                       ?traits
                       cfg)
