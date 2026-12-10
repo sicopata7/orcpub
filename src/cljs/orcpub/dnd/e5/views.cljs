@@ -3716,22 +3716,30 @@
 (defn has-frequency-units? [trait]
   (some-> trait :frequency :units))
 
+(defn trait-unlocked-at?
+  "Level gating: a trait/action is visible when it has no :level or the
+  character's total level has reached it. A nil level (unknown char) shows all."
+  [total-level {:keys [level]}]
+  (or (nil? level) (nil? total-level) (<= level total-level)))
+
 (defn features-details [num-columns id]
-  (let [resistances @(subscribe [::char/resistances id])
+  (let [total-level @(subscribe [::char/total-levels id])
+        unlocked? #(trait-unlocked-at? total-level %)
+        resistances @(subscribe [::char/resistances id])
         damage-immunities @(subscribe [::char/damage-immunities id])
         damage-vulnerabilities @(subscribe [::char/damage-vulnerabilities id])
         condition-immunities @(subscribe [::char/condition-immunities id])
         immunities @(subscribe [::char/immunities id])
-        traits-by-type (group-by :type @(subscribe [::char/traits id]))
-        actions (concat @(subscribe [::char/actions id])
+        traits-by-type (group-by :type (filter unlocked? @(subscribe [::char/traits id])))
+        actions (concat (filter unlocked? @(subscribe [::char/actions id]))
                         (traits-by-type :action))
-        bonus-actions (concat @(subscribe [::char/bonus-actions id])
+        bonus-actions (concat (filter unlocked? @(subscribe [::char/bonus-actions id]))
                               (traits-by-type :b-action))
-        reactions (concat @(subscribe [::char/reactions id])
+        reactions (concat (filter unlocked? @(subscribe [::char/reactions id]))
                           (traits-by-type :reaction))
         traits (concat (traits-by-type nil)
                        (traits-by-type :other))
-        attacks @(subscribe [::char/attacks id])
+        attacks (filter unlocked? @(subscribe [::char/attacks id]))
         all-traits (concat actions bonus-actions reactions traits attacks)
         freqs (set (map has-frequency-units? all-traits))]
     [:div.details-columns
