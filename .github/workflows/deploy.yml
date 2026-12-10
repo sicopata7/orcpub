@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configurar Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -42,6 +42,8 @@ jobs:
             ${{ runner.os }}-lein-
 
       - name: Compilar ClojureScript (produccion) y Uberjar
+        env:
+          _JAVA_OPTIONS: "-Xmx4g"
         run: |
           if [ -f "prod.cljs.edn" ]; then
             lein run -m figwheel.main -bo prod
@@ -59,6 +61,10 @@ jobs:
           OCI_USER: ${{ secrets.OCI_USER }}
           OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
         run: |
+          test -n "$OCI_HOST" || { echo "ERROR: Falta el secret OCI_HOST en GitHub"; exit 1; }
+          test -n "$OCI_USER" || { echo "ERROR: Falta el secret OCI_USER en GitHub"; exit 1; }
+          test -n "$OCI_SSH_KEY" || { echo "ERROR: Falta el secret OCI_SSH_KEY en GitHub"; exit 1; }
+
           mkdir -p ~/.ssh
           trap 'rm -f ~/.ssh/oci_deploy' EXIT
           printf '%s\n' "$OCI_SSH_KEY" | tr -d '\r' > ~/.ssh/oci_deploy

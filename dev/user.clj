@@ -44,6 +44,9 @@
 
 (defonce -server (atom nil))
 
+(declare create-dm create-player)
+
+
 (defmacro with-db
   "Convenience util to get access to the datomic conn and/or db
    objects. Call as:
@@ -186,8 +189,13 @@
                       db (str/lower-case email))))
 
 (defn username-exists? [db username]
-  (boolean (datomic/q '[:find ?e . :in $ ?username :where [?e :orcpub.user/username ?username]]
-                      db username)))
+  ;; Case-insensitive (trim + lower-case): impide crear "sandra" si ya
+  ;; existe "Sandra". El username guardado conserva su capitalizacion.
+  (boolean (datomic/q '[:find ?e .
+                        :in $ ?username
+                        :where [?e :orcpub.user/username ?stored]
+                               [(clojure.string/lower-case ?stored) ?username]]
+                      db (str/lower-case (str/trim username)))))
 
 (defn create-user!
   "Create a user directly in the database. Does not require a running server.
@@ -280,6 +288,12 @@
       (do (delete-user! (conn) (first args))
           (println "User deleted:" (first args)))
 
+      "create-dm"
+      (create-dm)
+
+      "create-player"
+      (create-player)
+
       ;; default
       (do (println "Usage: lein with-profile init-db run -m user <command> [args]")
           (println "")
@@ -288,6 +302,8 @@
           (println "  create-user <u> <e> <p> [verify]   Create a user")
           (println "  verify-user <name-or-email>        Mark user as verified")
           (println "  delete-user <name-or-email>        Delete a user")
+          (println "  create-dm                          Create the test DM account (dmuser)")
+          (println "  create-player                      Create the test player account (player1)")
           (System/exit 1)))
     (catch Exception e
       (binding [*out* *err*]
@@ -296,3 +312,71 @@
   ;; Datomic peer metrics thread is non-daemon and prevents clean JVM exit.
   ;; Force exit after successful command completion.
   (System/exit 0))
+
+;;; ============================================================
+;;; Dev test user creation (roles: "DM" / "Jugador")
+;;;
+;;; These helpers open their own Datomic connection from the configured URI,
+;;; so they work from a CLI process without (start-server) having run.
+;;; ============================================================
+
+(defn get-standalone-conn
+  "Direct Datomic connection built from orcpub.config (DATOMIC_URL env or
+   the default dev URI). Independent of the in-memory -server atom.
+   Creates the mem database if it doesn't exist yet."
+  []
+  (let [uri (config/get-datomic-uri)
+        ;; Para modo memoria, aseguramos que la base exista antes de conectar
+        conn (if (.startsWith uri "datomic:mem:")
+               (do
+                 (try
+                   (datomic/create-database uri) ; crea si no existe, si ya existe lanza exception que ignoramos
+                   (catch Exception e nil)) ; ignorar error si ya existe
+                 (datomic/connect uri))
+               (datomic/connect uri))]
+    conn))
+
+(defn create-test-user
+  "Create a user directly in Datomic with an explicit role.
+
+   Arguments: username, email, password and optional role (\"Jugador\" by
+   default) plus verify? (defaults to true so the account can log in
+   immediately in local dev — there is no real email delivery).
+
+   Throws ex-info when the username or email already exists."
+  [username email password & [role verify?]]
+  (let [conn (get-standalone-conn)
+        db (datomic/db conn)
+        username (str/trim username)
+        email (str/lower-case (str/trim email))
+        role (or role "Jugador")
+        now (java.util.Date.)
+        tx {:orcpub.user/email email
+            :orcpub.user/username username
+            :orcpub.user/password (hashers/encrypt password)
+            :orcpub.user/created now
+            :orcpub.user/send-updates? false
+            :orcpub.user/verified? (if (nil? verify?) true (boolean verify?))
+            :orcpub.user/role role}]
+    (cond
+      (username-exists? db username)
+      (throw (ex-info (str "Username " username " already exists") {:username username}))
+
+      (email-exists? db email)
+      (throw (ex-info (str "Email " email " already exists") {:email email}))
+
+      :else
+      @(datomic/transact conn [tx]))))
+
+(defn create-dm
+  "Create the test DM account (dmuser / dmpass)."
+  []
+  (create-test-user "dmuser" "dm@orcpub.local" "dmpass" "DM" true)
+  (println "Usuario DM creado: dmuser / dmpass"))
+
+(defn create-player
+  "Create the test player account (player1 / playpass)."
+  []
+  (create-test-user "player1" "player1@orcpub.local" "playpass" "Jugador" true)
+  (println "Usuario Jugador creado: player1 / playpass"))
+

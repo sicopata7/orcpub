@@ -52,3 +52,5 @@ data/
 profiles.clj
 resources/public/css/compiled/
 resources/homebrew/
+resources/public/img/uploads/
+resources/public/images/uploads/

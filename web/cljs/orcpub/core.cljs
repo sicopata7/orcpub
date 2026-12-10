@@ -7,10 +7,13 @@
             [orcpub.dnd.e5.views :as views]
             [orcpub.dnd.e5.views-2 :as views-2]
             [orcpub.dnd.e5.views.conflict-resolution :as conflict-views]
+            [orcpub.dnd.e5.campaigns :as campaigns]
             [orcpub.route-map :as routes]
+            [orcpub.i18n :as i18n]
             [cljs-http.client :as http]
+            [cljs.reader :as reader]
             [clojure.string :as s]
-            [re-frame.core :refer [dispatch dispatch-sync subscribe]]
+            [re-frame.core :refer [dispatch dispatch-sync subscribe reg-sub reg-event-db]]
             [reagent.core :as r]
             [reagent.dom.client :as rdc]
             [goog.events])
@@ -25,6 +28,48 @@
   (set! js/window.location.protocol "https"))
 
 (dispatch-sync [:initialize-db])
+
+;; Idioma activo (ES por defecto, EN si localStorage "orcpub_lang" = "en").
+;; ::i18n/init-lang fija el atom reactivo de orcpub.i18n y persiste la eleccion.
+(dispatch-sync [::i18n/init-lang])
+
+;; Overlay extra curado (PROMPT 4B): nombres oficiales ES de razas/subclases de
+;; libros no-SRD y competencias que faltan en translations_es.edn. SOLO capa de
+;; presentacion (:by-name EN->ES); no toca keywords internas ni datos de Datomic.
+(i18n/load-overlay!
+ {:by-name {"triton" "Tritón" "tortle" "Tortle" "tabaxi" "Tabaxi" "aasimar" "Aasimar"
+            "genasi" "Genasi" "warforged" "Forjado bélico" "goliath" "Goliat"
+            "arcane trickster" "Pícaro arcano" "circle of the shepherd" "Círculo del pastor"
+            "eldritch knight" "Caballero arcano" "fey wanderer" "Vagabundo feérico"
+            "gloom stalker" "Acechador sombrío" "oath of glory" "Juramento de gloria"
+            "path of the ancestral guardian" "Senda del guardián ancestral"
+            "the celestial" "El Celestial" "the great old one" "El Gran Anciano"
+            "the undying" "El Inmortal" "wild magic" "Magia salvaje"
+            "martial" "Marcial" "simple" "Simple" "heavy" "Pesada" "light" "Ligera"
+            "medium" "Media" "shield" "Escudo" "shields" "Escudos"
+            "martial weapons" "Armas marciales" "simple weapons" "Armas simples"
+            "heavy armor" "Armadura pesada" "light armor" "Armadura ligera"
+            "medium armor" "Armadura media" "disease" "Enfermedad"}})
+
+;; Overlay i18n (capa de visualizacion ES): se descarga al iniciar y se mezcla en
+;; el diccionario de presentacion. No altera keywords ni datos persistidos.
+(declare render-app!)
+
+(reg-sub :i18n-tick (fn [db _] (get db :i18n-tick 0)))
+(reg-event-db :bump-i18n (fn [db _] (update db :i18n-tick (fnil inc 0))))
+
+(-> (js/fetch "/i18n/translations_es.edn" (clj->js {:headers {"Accept" "application/edn"}}))
+    (.then (fn [r] (if (.-ok r) (.text r) "")))
+    (.then (fn [txt]
+             (when (and txt (not (s/blank? txt)))
+               (try
+                 (i18n/load-overlay! (reader/read-string txt))
+                 ;; repintar la app para aplicar el overlay recien cargado
+                 (dispatch-sync [:bump-i18n])
+                 (catch js/Object e
+                   (js/console.warn "i18n overlay no cargado:" e))))))
+    (.then (fn [_] (render-app!)))
+    (.catch (fn [e] (js/console.warn "i18n overlay fetch fallo:" e) (render-app!))))
 
 ;; Init template cache after all subscription handlers are registered.
 ;; Must be called here (not self-initializing) so equipment-subs has loaded.
@@ -62,6 +107,7 @@
    routes/dnd-e5-char-parties-page-route views/parties
    routes/dnd-e5-my-content-route views/my-content-page
    routes/my-account-page-route views/my-account-page
+    routes/campaigns-page-route campaigns/campaigns-page
    routes/register-page-route views/register-form
    routes/verify-failed-route views/verify-failed
    routes/verify-success-route views/verify-success
@@ -106,7 +152,9 @@
     (re-seq #"((\w+)=(\w+))+" query-str))))
 
 (defn main-view []
-  (let [{:keys [handler route-params] :as route} @(subscribe [:route])
+  (let [_ @(subscribe [:i18n-tick]) ; fuerza repintado cuando llega el overlay i18n
+        _ @(subscribe [::i18n/lang]) ; fuerza repintado al cambiar ES <-> EN
+        {:keys [handler route-params] :as route} @(subscribe [:route])
         view (pages (or handler route))
         query-string js/window.location.search
         query-map (query-map query-string)]
@@ -126,16 +174,20 @@
 ;; React 18 createRoot API (Reagent 2.0)
 (defonce root (rdc/create-root (js/document.getElementById "app")))
 
-(rdc/render root
-            (if (let [doc-style js/document.documentElement.style]
-                  (and js/window.localStorage
-                       (or (aget doc-style "flexWrap")
-                           (aget doc-style "WebkitFlexWrap")
-                           (aget doc-style "msFlexWrap"))))
-              [main-view]
-              [:div
-               [views/app-header]
-               [:div.f-s-24.main-text-color.sans
-                {:style {:padding "200px"}}
-                "Sorry, we are unable to support your browser since it does not support important HTML5 features. Please try a modern browser such as " [:a {:href "https://www.google.com/chrome/browser/desktop/index.html"} "Google Chrome"] " or " [:a {:href "https://www.mozilla.org/en-US/firefox/products/?v=a"} "Mozilla Firefox"]]]))
+(defn render-app!
+  "Renderiza la app. Se llama DESPUES de intentar cargar el overlay i18n para
+  que la primera pintura ya lleve las traducciones ES (sin parpadeo en ingles)."
+  []
+  (rdc/render root
+              (if (let [doc-style js/document.documentElement.style]
+                    (and js/window.localStorage
+                         (or (aget doc-style "flexWrap")
+                             (aget doc-style "WebkitFlexWrap")
+                             (aget doc-style "msFlexWrap"))))
+                [main-view]
+                [:div
+                 [views/app-header]
+                 [:div.f-s-24.main-text-color.sans
+                  {:style {:padding "200px"}}
+                  "Sorry, we are unable to support your browser since it does not support important HTML5 features. Please try a modern browser such as " [:a {:href "https://www.google.com/chrome/browser/desktop/index.html"} "Google Chrome"] " or " [:a {:href "https://www.mozilla.org/en-US/firefox/products/?v=a"} "Mozilla Firefox"]]])))
 
