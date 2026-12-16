@@ -2695,6 +2695,135 @@
 
 
   :features {
+    :eldritch-invocation-eyes-of-the-rune-keeper {:nombre "Eldritch Invocation: Eyes de del Rune Keeper" :pagina 0 :texto "Eldritch Invocation: Eyes de del Rune Keeper"}
+    :eldritch-invocation-mire-the-mind {:nombre "Eldritch Invocation: Mire del Mind" :pagina 0 :texto "Eldritch Invocation: Mire del Mind"}
+    :eldritch-invocation-one-with-shadows {:nombre "Eldritch Invocation: One con Shadows" :pagina 0 :texto "Eldritch Invocation: One con Shadows"}
+    :eldritch-invocation-voice-of-the-chain-master {:nombre "Eldritch Invocation: Voice de del Chain Master" :pagina 0 :texto "Eldritch Invocation: Voice de del Chain Master"}
+    :eldritch-invocation-whispers-of-the-grave {:nombre "Eldritch Invocation: Whispers de del Grave" :pagina 0 :texto "Eldritch Invocation: Whispers de del Grave"}
+    :find-creature {:nombre "Find criatura" :pagina 0 :texto "Find criatura"}
+    :form-of-the-phoenix {:nombre "Form de del Phoenix" :pagina 0 :texto "Form de del Phoenix"}
+    :gift-of-the-ever-living-ones {:nombre "Gift de del Ever-Living Ones" :pagina 0 :texto "Gift de del Ever-Living Ones"}
+    :gong-of-the-summit {:nombre "Gong de del Summit" :pagina 0 :texto "Gong de del Summit"}
+    :guardians-of-the-depths {:nombre "Guardians de del Depths" :pagina 0 :texto "Guardians de del Depths"}
+    :heart-of-the-storm {:nombre "Heart de del Storm" :pagina 0 :texto "Heart de del Storm"}
+    :human-determination-feat-you-may-make-an-attack-roll-ability-check-or-save-with-advantage {:nombre "Human Determination Dote; tú may make an attack roll, habilidad check, o save con advantage" :pagina 0 :texto "Human Determination Dote; tú may make an attack roll, habilidad check, o save con advantage"}
+    :infuse-weapons-and-armor {:nombre "Infundir Weapons y armadura" :pagina 0 :texto "Infundir Weapons y armadura"}
+    :mighty-summoner {:nombre "Mighty Summoner" :pagina 0 :texto "Mighty Summoner"}
+    :military-rank {:nombre "Military Rank" :pagina 0 :texto "Military Rank"}
+    :mimicry {:nombre "Mimicry" :pagina 0 :texto "Mimicry"}
+    :mind-meld {:nombre "Mind Meld" :pagina 0 :texto "Mind Meld"}
+    :mind-slam {:nombre "Mind Slam" :pagina 0 :texto "Mind Slam"}
+    :mind-storm {:nombre "Mind Storm" :pagina 0 :texto "Mind Storm"}
+    :mind-thrust {:nombre "Mind Thrust" :pagina 0 :texto "Mind Thrust"}
+    :mindless-charge {:nombre "Mindless Charge" :pagina 0 :texto "Mindless Charge"}
+    :mindless-courage {:nombre "Mindless Courage" :pagina 0 :texto "Mindless Courage"}
+    :mingle-with-the-wind {:nombre "Mingle con del Wind" :pagina 0 :texto "Mingle con del Wind"}
+    :miniature-form {:nombre "Miniature Form" :pagina 0 :texto "Miniature Form"}
+    :minions-of-chaos {:nombre "Minions de Chaos" :pagina 0 :texto "Minions de Chaos"}
+    :minotaur-krynn {:nombre "Minotaur (Krynn)" :pagina 0 :texto "Minotaur (Krynn)"}
+    :mire-the-mind {:nombre "Mire del Mind" :pagina 0 :texto "Mire del Mind"}
+    :misdirection {:nombre "Misdirection" :pagina 0 :texto "Misdirection"}
+    :mist-stance {:nombre "Mist Stance" :pagina 0 :texto "Mist Stance"}
+    :misty-escape {:nombre "Misty Escape" :pagina 0 :texto "Misty Escape"}
+    :misty-form {:nombre "Misty Form" :pagina 0 :texto "Misty Form"}
+    :monster-hunter {:nombre "Monster Cazador" :pagina 0 :texto "Monster Cazador"}
+    :monster-slayer {:nombre "Monster Slayer" :pagina 0 :texto "Monster Slayer"}
+    :moon-bow {:nombre "Moon Bow" :pagina 0 :texto "Moon Bow"}
+    :mountain {:nombre "Mountain" :pagina 0 :texto "Mountain"}
+    :move {:nombre "Move" :pagina 0 :texto "Move"}
+    :multiattack {:nombre "Multiattack" :pagina 0 :texto "Multiattack"}
+    :multiattack-defense {:nombre "Multiattack Defense" :pagina 0 :texto "Multiattack Defense"}
+    :musical-instrument {:nombre "Musical Instrument" :pagina 0 :texto "Musical Instrument"}
+    :mystic {:nombre "Mystic" :pagina 0 :texto "Mystic"}
+    :mystic-arcanum {:nombre "Mystic Arcanum" :pagina 0 :texto "Mystic Arcanum"}
+    :mystic-charm {:nombre "Mystic Charm" :pagina 0 :texto "Mystic Charm"}
+    :mystic-hand {:nombre "Mystic Hand" :pagina 0 :texto "Mystic Hand"}
+    :mystical-recovery {:nombre "Mystical Recovery" :pagina 0 :texto "Mystical Recovery"}
+    :nar {:nombre "Nar" :pagina 0 :texto "Nar"}
+    :natures-ward {:nombre "Nature's Ward" :pagina 0 :texto "Nature's Ward"}
+    :nimble-escape {:nombre "Nimble Escape" :pagina 0 :texto "Nimble Escape"}
+    :noble-cavalry {:nombre "Noble Cavalry" :pagina 0 :texto "Noble Cavalry"}
+    :noble-feature {:nombre "Noble Rasgo" :pagina 0 :texto "Noble Rasgo"}
+    :nomadic-anchor {:nombre "Nomadic Anchor" :pagina 0 :texto "Nomadic Anchor"}
+    :nomadic-arrow {:nombre "Nomadic Arrow" :pagina 0 :texto "Nomadic Arrow"}
+    :nomadic-arrow-psychic-focus {:nombre "Nomadic Arrow: Psychic Focus" :pagina 0 :texto "Nomadic Arrow: Psychic Focus"}
+    :nomadic-chameleon {:nombre "Nomadic Chameleon" :pagina 0 :texto "Nomadic Chameleon"}
+    :nomadic-chameleon-psychic-focus {:nombre "Nomadic Chameleon: Psychic Focus" :pagina 0 :texto "Nomadic Chameleon: Psychic Focus"}
+    :nomadic-gate {:nombre "Nomadic Gate" :pagina 0 :texto "Nomadic Gate"}
+    :nomadic-mind {:nombre "Nomadic Mind" :pagina 0 :texto "Nomadic Mind"}
+    :nomadic-mind-psychic-focus {:nombre "Nomadic Mind: Psychic Focus" :pagina 0 :texto "Nomadic Mind: Psychic Focus"}
+    :nomadic-step {:nombre "Nomadic Step" :pagina 0 :texto "Nomadic Step"}
+    :nomadic-step-psychic-focus {:nombre "Nomadic Step: Psychic Focus" :pagina 0 :texto "Nomadic Step: Psychic Focus"}
+    :none {:nombre "<none>" :pagina 0 :texto "<none>"}
+    :nourishing-fire {:nombre "Nourishing Fire" :pagina 0 :texto "Nourishing Fire"}
+    :oath-of-conquest {:nombre "Oath de Conquest" :pagina 0 :texto "Oath de Conquest"}
+    :oath-of-redemption {:nombre "Oath de Redemption" :pagina 0 :texto "Oath de Redemption"}
+    :oath-of-the-crown {:nombre "Oath de del Crown" :pagina 0 :texto "Oath de del Crown"}
+    :oathbreaker {:nombre "Oathbreaker" :pagina 0 :texto "Oathbreaker"}
+    :occluded-mind {:nombre "Occluded Mind" :pagina 0 :texto "Occluded Mind"}
+    :ogre-form {:nombre "Ogre Form" :pagina 0 :texto "Ogre Form"}
+    :one-skill-one-tool {:nombre "One Skill, One Tool" :pagina 0 :texto "One Skill, One Tool"}
+    :one-skill-thieves-tools {:nombre "One Skill/Thieves' Tools" :pagina 0 :texto "One Skill/Thieves' Tools"}
+    :one-tool-one-language {:nombre "One Tool / One Idioma" :pagina 0 :texto "One Tool / One Idioma"}
+    :one-with-shadows {:nombre "One con Shadows" :pagina 0 :texto "One con Shadows"}
+    :one-with-the-blade {:nombre "One con del Blade" :pagina 0 :texto "One con del Blade"}
+    :open-hand-technique {:nombre "Open Hand Technique" :pagina 0 :texto "Open Hand Technique"}
+    :opportunist {:nombre "Opportunist" :pagina 0 :texto "Opportunist"}
+    :optional-content {:nombre "Optional Content" :pagina 0 :texto "Optional Content"}
+    :orcish-aggression {:nombre "Orcish Aggression" :pagina 0 :texto "Orcish Aggression"}
+    :orcish-aggression-feat {:nombre "Orcish Aggression Dote" :pagina 0 :texto "Orcish Aggression Dote"}
+    :orcish-fury-feat {:nombre "Orcish Fury Dote" :pagina 0 :texto "Orcish Fury Dote"}
+    :order-of-the-avatar {:nombre "Order de del Avatar" :pagina 0 :texto "Order de del Avatar"}
+    :order-of-the-awakened {:nombre "Order de del Awakened" :pagina 0 :texto "Order de del Awakened"}
+    :order-of-the-immortal {:nombre "Order de del Immortal" :pagina 0 :texto "Order de del Immortal"}
+    :order-of-the-nomad {:nombre "Order de del Nomad" :pagina 0 :texto "Order de del Nomad"}
+    :order-of-the-soul-knife {:nombre "Order de del Soul Knife" :pagina 0 :texto "Order de del Soul Knife"}
+    :order-of-the-wu-jen {:nombre "Order de del Wu Jen" :pagina 0 :texto "Order de del Wu Jen"}
+    :otherworldly-leap {:nombre "Otherworldly Leap" :pagina 0 :texto "Otherworldly Leap"}
+    :overchannel {:nombre "Overchannel" :pagina 0 :texto "Overchannel"}
+    :overwhelming-attack {:nombre "Overwhelming Attack" :pagina 0 :texto "Overwhelming Attack"}
+    :overwhelming-fury {:nombre "Overwhelming Fury" :pagina 0 :texto "Overwhelming Fury"}
+    :pack-tactics {:nombre "Pack Tactics" :pagina 0 :texto "Pack Tactics"}
+    :pact-weapon {:nombre "Pact arma" :pagina 0 :texto "Pact arma"}
+    :panache {:nombre "Panache" :pagina 0 :texto "Panache"}
+    :paralyzed {:nombre "Paralyzed" :pagina 0 :texto "Paralyzed"}
+    :parry-maneuver {:nombre "Parry Maniobra" :pagina 0 :texto "Parry Maniobra"}
+    :passive-investigation-5 {:nombre "Passive Investigation +5" :pagina 0 :texto "Passive Investigation +5"}
+    :passive-perception-5 {:nombre "Passive Perception +5" :pagina 0 :texto "Passive Perception +5"}
+    :path-of-the-ancestral-guardian {:nombre "Path de del Ancestral Guardián" :pagina 0 :texto "Path de del Ancestral Guardián"}
+    :path-of-the-battlerager {:nombre "Path de del Battlerager" :pagina 0 :texto "Path de del Battlerager"}
+    :path-of-the-kensei {:nombre "Path de del Kensei" :pagina 0 :texto "Path de del Kensei"}
+    :path-of-the-seeker {:nombre "Path de del Seeker" :pagina 0 :texto "Path de del Seeker"}
+    :patient-defense {:nombre "Patient Defense" :pagina 0 :texto "Patient Defense"}
+    :perceive-the-unseen {:nombre "Perceive del Unseen" :pagina 0 :texto "Perceive del Unseen"}
+    :perfect-self {:nombre "Perfect Self" :pagina 0 :texto "Perfect Self"}
+    :petrified {:nombre "Petrified" :pagina 0 :texto "Petrified"}
+    :phantom-betrayal {:nombre "Phantom Betrayal" :pagina 0 :texto "Phantom Betrayal"}
+    :phantom-caravan {:nombre "Phantom Caravan" :pagina 0 :texto "Phantom Caravan"}
+    :phantom-foe {:nombre "Phantom Enemigo" :pagina 0 :texto "Phantom Enemigo"}
+    :phantom-idea {:nombre "Phantom Idea" :pagina 0 :texto "Phantom Idea"}
+    :phantom-knife {:nombre "Phantom Knife" :pagina 0 :texto "Phantom Knife"}
+    :phantom-riches {:nombre "Phantom Riches" :pagina 0 :texto "Phantom Riches"}
+    :phasing-eye {:nombre "Phasing Eye" :pagina 0 :texto "Phasing Eye"}
+    :phoenix-sorcery {:nombre "Phoenix Sorcery" :pagina 0 :texto "Phoenix Sorcery"}
+    :phoenix-spark {:nombre "Phoenix Spark" :pagina 0 :texto "Phoenix Spark"}
+    :piercing-round {:nombre "Piercing Round" :pagina 0 :texto "Piercing Round"}
+    :piercing-sight {:nombre "Piercing Sight" :pagina 0 :texto "Piercing Sight"}
+    :pillar-of-confidence {:nombre "Pillar de Confidence" :pagina 0 :texto "Pillar de Confidence"}
+    :pirate {:nombre "Pirate" :pagina 0 :texto "Pirate"}
+    :poisoned {:nombre "Poisoned" :pagina 0 :texto "Poisoned"}
+    :position-of-privilege {:nombre "Position de Privilege" :pagina 0 :texto "Position de Privilege"}
+    :potent-cantrip {:nombre "Potent Cantrip" :pagina 0 :texto "Potent Cantrip"}
+    :potent-psionics {:nombre "Potent Psionics" :pagina 0 :texto "Potent Psionics"}
+    :potent-spellcasting {:nombre "Potent Spellcasting" :pagina 0 :texto "Potent Spellcasting"}
+    :powerful-build {:nombre "Powerful Build" :pagina 0 :texto "Powerful Build"}
+    :precognition {:nombre "Precognition" :pagina 0 :texto "Precognition"}
+    :precognition-psychic-focus {:nombre "Precognition: Psychic Focus" :pagina 0 :texto "Precognition: Psychic Focus"}
+    :precognitive-hunch {:nombre "Precognitive Hunch" :pagina 0 :texto "Precognitive Hunch"}
+    :primal-fury {:nombre "Primal Fury" :pagina 0 :texto "Primal Fury"}
+    :prodigious-memory {:nombre "Prodigious Memory" :pagina 0 :texto "Prodigious Memory"}
+    :proficiency-navigators-tools-or-language {:nombre "Proficiency: Navigator's Tools o Idioma" :pagina 0 :texto "Proficiency: Navigator's Tools o Idioma"}
+    :projected-ward {:nombre "Projected Ward" :pagina 0 :texto "Projected Ward"}
     :instinctive-charm {:nombre "Encanto instintivo" :pagina 0 :texto "Encanto instintivo"}
     :intellect-fortress {:nombre "Fortaleza intelectual" :pagina 0 :texto "Fortaleza intelectual"}
     :intellect-fortress-psychic-focus {:nombre "Fortaleza intelectual: Psychic Focus" :pagina 0 :texto "Fortaleza intelectual: Psychic Focus"}
@@ -2822,7 +2951,7 @@
     :fighting-words {:nombre "Fighting Words" :pagina 0 :texto "Fighting Words"}
     :firbolg {:nombre "Firbolg" :pagina 0 :texto "Firbolg"}
     :fire-form {:nombre "Forma de fuego" :pagina 0 :texto "Forma de fuego"}
-    :fist-of-four-thunders {:nombre "Puño of Four Thunders" :pagina 0 :texto "Puño of Four Thunders"}
+    :fist-of-four-thunders {:nombre "Puño de Four Thunders" :pagina 0 :texto "Puño de Four Thunders"}
     :fist-of-unbroken-air {:nombre "Puño of Unbroken Air" :pagina 0 :texto "Puño of Unbroken Air"}
     :five-javelins {:nombre "Five Javelins" :pagina 0 :texto "Five Javelins"}
     :flail-mastery {:nombre "Flail Mastery" :pagina 0 :texto "Flail Mastery"}
@@ -2849,7 +2978,7 @@
     :giant-growth-psychic-focus {:nombre "Crecimiento de gigante: Psychic Focus" :pagina 0 :texto "Crecimiento de gigante: Psychic Focus"}
     :giant-killer {:nombre "Giant Killer" :pagina 0 :texto "Giant Killer"}
     :gift-of-the-depths {:nombre "Don de las profundidades" :pagina 0 :texto "Don de las profundidades"}
-    :gladiator-weapon {:nombre "Gladiator Weapon" :pagina 0 :texto "Gladiator Weapon"}
+    :gladiator-weapon {:nombre "Gladiator arma" :pagina 0 :texto "Gladiator arma"}
     :goading-attack-maneuver {:nombre "Goading Attack Maniobra" :pagina 0 :texto "Goading Attack Maniobra"}
     :gold {:nombre "Gold" :pagina 0 :texto "Gold"}
     :goring-rush {:nombre "Goring Rush" :pagina 0 :texto "Goring Rush"}
@@ -2862,8 +2991,8 @@
     :grassland {:nombre "Grassland" :pagina 0 :texto "Grassland"}
     :grave-domain {:nombre "Grave Domain" :pagina 0 :texto "Grave Domain"}
     :gray-dwarf-duerger {:nombre "Gray Dwarf (Duerger)" :pagina 0 :texto "Gray Dwarf (Duerger)"}
-    :great-weapon-fighting {:nombre "Gran Weapon Fighting" :pagina 0 :texto "Gran Weapon Fighting"}
-    :great-weapon-fighting-style {:nombre "Gran Weapon Fighting Style" :pagina 0 :texto "Gran Weapon Fighting Style"}
+    :great-weapon-fighting {:nombre "Gran arma Fighting" :pagina 0 :texto "Gran arma Fighting"}
+    :great-weapon-fighting-style {:nombre "Gran arma Fighting Style" :pagina 0 :texto "Gran arma Fighting Style"}
     :great-weapon-master {:nombre "Maestro de armas grandes" :pagina 0 :texto "Maestro de armas grandes"}
     :green {:nombre "Verde" :pagina 0 :texto "Verde"}
     :green-lords-gift {:nombre "Verde Lord's Gift" :pagina 0 :texto "Verde Lord's Gift"}
@@ -2927,7 +3056,7 @@
     :incite-panic {:nombre "Incitar Panic" :pagina 0 :texto "Incitar Panic"}
     :indestructible-life {:nombre "Indestructible Life" :pagina 0 :texto "Indestructible Life"}
     :indomitable-defense {:nombre "Defensa indomable" :pagina 0 :texto "Defensa indomable"}
-    :inertial-armor {:nombre "Inertial Armor" :pagina 0 :texto "Inertial Armor"}
+    :inertial-armor {:nombre "Inertial armadura" :pagina 0 :texto "Inertial armadura"}
     :inescapable-destruction {:nombre "Inescapable Destruction" :pagina 0 :texto "Inescapable Destruction"}
     :infernal-construction {:nombre "Construcción infernal" :pagina 0 :texto "Construcción infernal"}
     :infuse-magic {:nombre "Infundir magia" :pagina 0 :texto "Infundir magia"}
@@ -2986,7 +3115,7 @@
     :ego-whip {:nombre "Látigo del ego" :pagina 0 :texto "Látigo del ego"}
     :eladrin-elf {:nombre "Elfo eladrin" :pagina 0 :texto "Elfo eladrin"}
     :eldritch-invocation-agonizing-blast {:nombre "Eldritch Invocation: Agonizing Blast" :pagina 0 :texto "Eldritch Invocation: Agonizing Blast"}
-    :eldritch-invocation-armor-of-shadows {:nombre "Eldritch Invocation: Armor of Shadows" :pagina 0 :texto "Eldritch Invocation: Armor of Shadows"}
+    :eldritch-invocation-armor-of-shadows {:nombre "Eldritch Invocation: armadura de Shadows" :pagina 0 :texto "Eldritch Invocation: armadura de Shadows"}
     :eldritch-invocation-ascendant-step {:nombre "Eldritch Invocation: Ascendant Step" :pagina 0 :texto "Eldritch Invocation: Ascendant Step"}
     :eldritch-invocation-beast-speech {:nombre "Eldritch Invocation: Beast Speech" :pagina 0 :texto "Eldritch Invocation: Beast Speech"}
     :eldritch-invocation-beguiling-influence {:nombre "Eldritch Invocation: Beguiling Influence" :pagina 0 :texto "Eldritch Invocation: Beguiling Influence"}
@@ -3007,7 +3136,7 @@
     :eldritch-invocation-repelling-blast {:nombre "Eldritch Invocation: Repelling Blast" :pagina 0 :texto "Eldritch Invocation: Repelling Blast"}
     :eldritch-invocation-sculptor-of-flesh {:nombre "Eldritch Invocation: Sculptor of Flesh" :pagina 0 :texto "Eldritch Invocation: Sculptor of Flesh"}
     :eldritch-invocation-sign-of-ill-omen {:nombre "Eldritch Invocation: Sign of Ill Omen" :pagina 0 :texto "Eldritch Invocation: Sign of Ill Omen"}
-    :eldritch-invocation-thief-of-five-fates {:nombre "Eldritch Invocation: Thief of Five Fates" :pagina 0 :texto "Eldritch Invocation: Thief of Five Fates"}
+    :eldritch-invocation-thief-of-five-fates {:nombre "Eldritch Invocation: Thief de Five Fates" :pagina 0 :texto "Eldritch Invocation: Thief de Five Fates"}
     :eldritch-invocation-thirsting-blade {:nombre "Eldritch Invocation: Thirsting Blade" :pagina 0 :texto "Eldritch Invocation: Thirsting Blade"}
     :eldritch-invocation-visions-of-distant-realms {:nombre "Eldritch Invocation: Visions of Distant Realms" :pagina 0 :texto "Eldritch Invocation: Visions of Distant Realms"}
     :eldritch-invocation-witch-sight {:nombre "Eldritch Invocation: Witch Sight" :pagina 0 :texto "Eldritch Invocation: Witch Sight"}
