@@ -2695,6 +2695,139 @@
 
 
   :features {
+    :defense-fighting-style {:nombre "Estilo de lucha: defensa" :pagina 0 :texto "Estilo de lucha: defensa"}
+    :defensive-step {:nombre "Paso defensivo" :pagina 0 :texto "Paso defensivo"}
+    :defensive-tactics {:nombre "Tácticas defensivas" :pagina 0 :texto "Tácticas defensivas"}
+    :defy-death {:nombre "Desafío a la muerte" :pagina 0 :texto "Desafío a la muerte"}
+    :delusion {:nombre "Delirio" :pagina 0 :texto "Delirio"}
+    :desert {:nombre "Desierto" :pagina 0 :texto "Desierto"}
+    :dessicate {:nombre "Secar" :pagina 0 :texto "Secar"}
+    :destroy-undead {:nombre "Destruir muertos vivientes" :pagina 0 :texto "Destruir muertos vivientes"}
+    :detonation {:nombre "Detonación" :pagina 0 :texto "Detonación"}
+    :devils-tongue {:nombre "Lengua del diablo" :pagina 0 :texto "Lengua del diablo"}
+    :dexterity {:nombre "Destreza" :pagina 0 :texto "Destreza"}
+    :dice-or-cards {:nombre "Dados o naipes" :pagina 0 :texto "Dados o naipes"}
+    :diminution {:nombre "Disminución" :pagina 0 :texto "Disminución"}
+    :diminution-psychic-focus {:nombre "Disminución: Enfoque psíquico" :pagina 0 :texto "Disminución: Enfoque psíquico"}
+    :disciple-of-the-elements {:nombre "Discípulo de los elementos" :pagina 0 :texto "Discípulo de los elementos"}
+    :discovery {:nombre "Descubrimiento" :pagina 0 :texto "Descubrimiento"}
+    :distant-spell {:nombre "Hechizo lejano" :pagina 0 :texto "Hechizo lejano"}
+    :distracting-figment {:nombre "Figmento distractor" :pagina 0 :texto "Figmento distractor"}
+    :distracting-haze {:nombre "Niebla distractora" :pagina 0 :texto "Niebla distractora"}
+    :divine-allegience {:nombre "Lealtad divina" :pagina 0 :texto "Lealtad divina"}
+    :divine-intervention {:nombre "Intervención divina" :pagina 0 :texto "Intervención divina"}
+    :divine-strike {:nombre "Golpe divino" :pagina 0 :texto "Golpe divino"}
+    :dolorous-mind {:nombre "Mente doliente" :pagina 0 :texto "Mente doliente"}
+    :draconic-ancestry-type {:nombre "Tipo de ascendencia draconica" :pagina 0 :texto "Tipo de ascendencia draconica"}
+    :draconic-bloodline {:nombre "Linaje draconico" :pagina 0 :texto "Linaje draconico"}
+    :draconic-presence {:nombre "Presencia draconica" :pagina 0 :texto "Presencia draconica"}
+    :dragon-wings {:nombre "Alas de dragón" :pagina 0 :texto "Alas de dragón"}
+    :dread-lord {:nombre "Señor del temor" :pagina 0 :texto "Señor del temor"}
+    :dreadful-word {:nombre "Palabra funesta" :pagina 0 :texto "Palabra funesta"}
+    :druid-cantrip {:nombre "Truco druídico" :pagina 0 :texto "Truco druídico"}
+    :drunkards-luck {:nombre "Suerte del borracho" :pagina 0 :texto "Suerte del borracho"}
+    :drunken-technique {:nombre "Técnica ebria" :pagina 0 :texto "Técnica ebria"}
+    :dual-wielding-ac-1 {:nombre "Lucha con dos armas: CA +1" :pagina 0 :texto "Lucha con dos armas: CA +1"}
+    :dual-wielding-any-one-handed-melee-weapon {:nombre "Lucha con dos armas: Cualquier arma cuerpo a cuerpo de una mano" :pagina 0 :texto "Lucha con dos armas: Cualquier arma cuerpo a cuerpo de una mano"}
+    :dueling {:nombre "Duelo" :pagina 0 :texto "Duelo"}
+    :dueling-fighting-style {:nombre "Estilo de lucha: duelo" :pagina 0 :texto "Estilo de lucha: duelo"}
+    :duergar-magic {:nombre "Magia duergar" :pagina 0 :texto "Magia duergar"}
+    :duergar-resilience {:nombre "Resiliencia duergar" :pagina 0 :texto "Resiliencia duergar"}
+    :dungeon-masters-guide {:nombre "Guía del Maestro de Mazmorras" :pagina 0 :texto "Guía del Maestro de Mazmorras"}
+    :dwarf-resilience {:nombre "Resiliencia enana" :pagina 0 :texto "Resiliencia enana"}
+    :ear-for-deceit {:nombre "Oído para el engaño" :pagina 0 :texto "Oído para el engaño"}
+    :ear-to-the-ground {:nombre "Oído en el suelo" :pagina 0 :texto "Oído en el suelo"}
+    :earth-masters-aegis {:nombre "Egida del Maestro de la Tierra" :pagina 0 :texto "Egida del Maestro de la Tierra"}
+    :effortless-journey {:nombre "Viaje sin esfuerzo" :pagina 0 :texto "Viaje sin esfuerzo"}
+    :ego-whip {:nombre "Látigo del ego" :pagina 0 :texto "Látigo del ego"}
+    :eladrin-elf {:nombre "Elfo eladrin" :pagina 0 :texto "Elfo eladrin"}
+    :eldritch-invocation-agonizing-blast {:nombre "Eldritch Invocation: Agonizing Blast" :pagina 0 :texto "Eldritch Invocation: Agonizing Blast"}
+    :eldritch-invocation-armor-of-shadows {:nombre "Eldritch Invocation: Armor of Shadows" :pagina 0 :texto "Eldritch Invocation: Armor of Shadows"}
+    :eldritch-invocation-ascendant-step {:nombre "Eldritch Invocation: Ascendant Step" :pagina 0 :texto "Eldritch Invocation: Ascendant Step"}
+    :eldritch-invocation-beast-speech {:nombre "Eldritch Invocation: Beast Speech" :pagina 0 :texto "Eldritch Invocation: Beast Speech"}
+    :eldritch-invocation-beguiling-influence {:nombre "Eldritch Invocation: Beguiling Influence" :pagina 0 :texto "Eldritch Invocation: Beguiling Influence"}
+    :eldritch-invocation-bewitching-whispers {:nombre "Eldritch Invocation: Bewitching Whispers" :pagina 0 :texto "Eldritch Invocation: Bewitching Whispers"}
+    :eldritch-invocation-book-of-ancient-secrets {:nombre "Eldritch Invocation: Book of Ancient Secrets" :pagina 0 :texto "Eldritch Invocation: Book of Ancient Secrets"}
+    :eldritch-invocation-chains-of-carceri {:nombre "Eldritch Invocation: Chains of Carceri" :pagina 0 :texto "Eldritch Invocation: Chains of Carceri"}
+    :eldritch-invocation-devils-sight {:nombre "Eldritch Invocation: Devil's Sight" :pagina 0 :texto "Eldritch Invocation: Devil's Sight"}
+    :eldritch-invocation-dreadful-word {:nombre "Eldritch Invocation: Dreadful Word" :pagina 0 :texto "Eldritch Invocation: Dreadful Word"}
+    :eldritch-invocation-eldritch-sight {:nombre "Eldritch Invocation: Eldritch Sight" :pagina 0 :texto "Eldritch Invocation: Eldritch Sight"}
+    :eldritch-invocation-eldritch-spear {:nombre "Eldritch Invocation: Eldritch Spear" :pagina 0 :texto "Eldritch Invocation: Eldritch Spear"}
+    :eldritch-invocation-fiendish-vigor {:nombre "Eldritch Invocation: Fiendish Vigor" :pagina 0 :texto "Eldritch Invocation: Fiendish Vigor"}
+    :eldritch-invocation-lifedrinker {:nombre "Eldritch Invocation: Lifedrinker" :pagina 0 :texto "Eldritch Invocation: Lifedrinker"}
+    :eldritch-invocation-mask-of-many-faces {:nombre "Eldritch Invocation: Mask of Many Faces" :pagina 0 :texto "Eldritch Invocation: Mask of Many Faces"}
+    :eldritch-invocation-master-of-myriad-forms {:nombre "Eldritch Invocation: Master of Myriad Forms" :pagina 0 :texto "Eldritch Invocation: Master of Myriad Forms"}
+    :eldritch-invocation-minions-of-chaos {:nombre "Eldritch Invocation: Minions of Chaos" :pagina 0 :texto "Eldritch Invocation: Minions of Chaos"}
+    :eldritch-invocation-misty-visions {:nombre "Eldritch Invocation: Misty Visions" :pagina 0 :texto "Eldritch Invocation: Misty Visions"}
+    :eldritch-invocation-otherworldly-leap {:nombre "Eldritch Invocation: Otherworldly Leap" :pagina 0 :texto "Eldritch Invocation: Otherworldly Leap"}
+    :eldritch-invocation-repelling-blast {:nombre "Eldritch Invocation: Repelling Blast" :pagina 0 :texto "Eldritch Invocation: Repelling Blast"}
+    :eldritch-invocation-sculptor-of-flesh {:nombre "Eldritch Invocation: Sculptor of Flesh" :pagina 0 :texto "Eldritch Invocation: Sculptor of Flesh"}
+    :eldritch-invocation-sign-of-ill-omen {:nombre "Eldritch Invocation: Sign of Ill Omen" :pagina 0 :texto "Eldritch Invocation: Sign of Ill Omen"}
+    :eldritch-invocation-thief-of-five-fates {:nombre "Eldritch Invocation: Thief of Five Fates" :pagina 0 :texto "Eldritch Invocation: Thief of Five Fates"}
+    :eldritch-invocation-thirsting-blade {:nombre "Eldritch Invocation: Thirsting Blade" :pagina 0 :texto "Eldritch Invocation: Thirsting Blade"}
+    :eldritch-invocation-visions-of-distant-realms {:nombre "Eldritch Invocation: Visions of Distant Realms" :pagina 0 :texto "Eldritch Invocation: Visions of Distant Realms"}
+    :eldritch-invocation-witch-sight {:nombre "Eldritch Invocation: Witch Sight" :pagina 0 :texto "Eldritch Invocation: Witch Sight"}
+    :eldritch-knight {:nombre "Caballero de los juramentos" :pagina 0 :texto "Caballero de los juramentos"}
+    :eldritch-smite {:nombre "Golpe ósmico" :pagina 0 :texto "Golpe ósmico"}
+    :eldritch-spear {:nombre "Lanza ósmica" :pagina 0 :texto "Lanza ósmica"}
+    :eldritch-strike {:nombre "Golpe ósmico" :pagina 0 :texto "Golpe ósmico"}
+    :elegance-maneuver {:nombre "Maniobra de elegancia" :pagina 0 :texto "Maniobra de elegancia"}
+    :elegant-courtier {:nombre " Cortesano elegante" :pagina 0 :texto " Cortesano elegante"}
+    :elemental-evil-players-companion {:nombre "Complemento del Jugador de el Elemental Maligno" :pagina 0 :texto "Complemento del Jugador de el Elemental Maligno"}
+    :elemental-mastery {:nombre "Maestría elemental" :pagina 0 :texto "Maestría elemental"}
+    :elf-parentage {:nombre "Ascendencia élfica" :pagina 0 :texto "Ascendencia élfica"}
+    :elf-trait {:nombre "Rasgo élfico" :pagina 0 :texto "Rasgo élfico"}
+    :elf-weapon-training {:nombre "Entrenamiento con armas élfico" :pagina 0 :texto "Entrenamiento con armas élfico"}
+    :elusive {:nombre "Elusivo" :pagina 0 :texto "Elusivo"}
+    :emissary-of-redemption {:nombre "Emisario de la redención" :pagina 0 :texto "Emisario de la redención"}
+    :emissary-of-the-sea {:nombre "Emisario del mar" :pagina 0 :texto "Emisario del mar"}
+    :empowered-evocation {:nombre "Evocación potenciada" :pagina 0 :texto "Evocación potenciada"}
+    :empowered-healing {:nombre "Curación potenciada" :pagina 0 :texto "Curación potenciada"}
+    :empowered-spell {:nombre "Hechizo potenciado" :pagina 0 :texto "Hechizo potenciado"}
+    :empty-body-astral-projection {:nombre "Cuerpo vacío: Proyección astral" :pagina 0 :texto "Cuerpo vacío: Proyección astral"}
+    :empty-body-invisibility {:nombre "Cuerpo vacío: Invisibilidad" :pagina 0 :texto "Cuerpo vacío: Invisibilidad"}
+    :enduring-invisibility {:nombre "Invisibilidad perdurable" :pagina 0 :texto "Invisibilidad perdurable"}
+    :energy-adaptation {:nombre "Adaptación a la energía" :pagina 0 :texto "Adaptación a la energía"}
+    :energy-beam {:nombre "Rayo de energía" :pagina 0 :texto "Rayo de energía"}
+    :energy-immunity {:nombre "Inmunidad a la energía" :pagina 0 :texto "Inmunidad a la energía"}
+    :enthralling-performance {:nombre "Actuación cautivadora" :pagina 0 :texto "Actuación cautivadora"}
+    :entropic-ward {:nombre "Guardia entrópica" :pagina 0 :texto "Guardia entrópica"}
+    :environmental-adaptation {:nombre "Adaptación ambiental" :pagina 0 :texto "Adaptación ambiental"}
+    :equipment-pack {:nombre "Equipo de aventurero" :pagina 0 :texto "Equipo de aventurero"}
+    :escape-the-horde {:nombre "Escapar de la horda" :pagina 0 :texto "Escapar de la horda"}
+    :etereal-weapon {:nombre "Arma etérea" :pagina 0 :texto "Arma etérea"}
+    :eternal-mountain-defense {:nombre "Defensa de la Montaña eterna" :pagina 0 :texto "Defensa de la Montaña eterna"}
+    :ever-ready-shot {:nombre "Disparo siempre listo" :pagina 0 :texto "Disparo siempre listo"}
+    :everybodys-friend {:nombre "Amigo de todos" :pagina 0 :texto "Amigo de todos"}
+    :exalted-champion {:nombre "Campeón exaltado" :pagina 0 :texto "Campeón exaltado"}
+    :exceptional-training {:nombre "Entrenamiento excepcional" :pagina 0 :texto "Entrenamiento excepcional"}
+    :exhausted {:nombre "Agotado" :pagina 0 :texto "Agotado"}
+    :expert-forgery {:nombre "Falsificación experta" :pagina 0 :texto "Falsificación experta"}
+    :expertise {:nombre "Experiencia" :pagina 0 :texto "Experiencia"}
+    :explosive-round {:nombre "Ronda explosiva" :pagina 0 :texto "Ronda explosiva"}
+    :extended-spell {:nombre "Hechizo extendido" :pagina 0 :texto "Hechizo extendido"}
+    :extra-2-hps-per-level {:nombre "Extra 2 PM por nivel" :pagina 0 :texto "Extra 2 PM por nivel"}
+    :extracting-query {:nombre "Consulta de extracción" :pagina 0 :texto "Consulta de extracción"}
+    :eye-for-detail {:nombre "Ojo para el detalle" :pagina 0 :texto "Ojo para el detalle"}
+    :eye-for-weakness {:nombre "Ojo para la debilidad" :pagina 0 :texto "Ojo para la debilidad"}
+    :eye-of-horror {:nombre "Ojo del horror" :pagina 0 :texto "Ojo del horror"}
+    :eyes-of-the-grave {:nombre "Ojos de la tumba" :pagina 0 :texto "Ojos de la tumba"}
+    :faction-agent {:nombre "Agente de facción" :pagina 0 :texto "Agente de facción"}
+    :fade-away-feat {:nombre "Dote Desvanecerse" :pagina 0 :texto "Dote Desvanecerse"}
+    :faithful-archer {:nombre "Arquero fiel" :pagina 0 :texto "Arquero fiel"}
+    :faithful-summons {:nombre "Invocaciones fieles" :pagina 0 :texto "Invocaciones fieles"}
+    :fallen-aasimar {:nombre "Aasimar caído" :pagina 0 :texto "Aasimar caído"}
+    :false-identity {:nombre "Identidad falsa" :pagina 0 :texto "Identidad falsa"}
+    :fancy-footwork {:nombre "Juego de pies elegante" :pagina 0 :texto "Juego de pies elegante"}
+    :fangs-of-the-fire-snake {:nombre "Colmillos de la serpiente de fuego" :pagina 0 :texto "Colmillos de la serpiente de fuego"}
+    :far-traveler {:nombre "Viajero lejano" :pagina 0 :texto "Viajero lejano"}
+    :fast-hands {:nombre "Manos rápidas" :pagina 0 :texto "Manos rápidas"}
+    :favored-by-the-gods {:nombre "Favor de los dioses" :pagina 0 :texto "Favor de los dioses"}
+    :favored-enemy-humanoid-race {:nombre "Enemigo favorito: raza humanoide" :pagina 0 :texto "Enemigo favorito: raza humanoide"}
+    :favored-enemy-type {:nombre "Tipo de enemigo favorito" :pagina 0 :texto "Tipo de enemigo favorito"}
+    :favored-terrain {:nombre "Terreno favorito" :pagina 0 :texto "Terreno favorito"}
+    :feat-modifiers {:nombre "Modificadores de dote" :pagina 0 :texto "Modificadores de dote"}
+    :feat-of-strength {:nombre "Hazaña de fuerza" :pagina 0 :texto "Hazaña de fuerza"}
     :adaptive-body {:nombre "Cuerpo Adaptable" :pagina 0 :texto "Cuerpo Adaptable"}
     :additional-ritual-spells {:nombre "Hechizos Rituales Adicionales" :pagina 0 :texto "Hechizos Rituales Adicionales"}
     :additional-weapon {:nombre "Arma Adicional" :pagina 0 :texto "Arma Adicional"}
