@@ -1347,6 +1347,54 @@
   }
 
   :features {
+    :alchemists-satchel {:nombre "Bolsa del Alquimista" :pagina 0 :texto "Elaboras una bolsa que contiene tus materiales alquímicos."}
+    :all-eyes-on-you {:nombre "Todas las Miradas sobre Ti" :pagina 0 :texto "Interés de eruditos, nobles y mercaderes."}
+    :ancestral-protectors {:nombre "Protectores Ancestrales" :pagina 0 :texto "Mientras estás furioso, la primera criatura que impactes con un ataque en tu turno obtiene desventaja en ataques que no te tengan a ti como objetivo, y otras criaturas tienen resistencia a los ataques del objetivo."}
+    :angelic-form {:nombre "Forma Angélica" :pagina 0 :texto "Ganas velocidad de vuelo de 30 pies."}
+    :arcane-dabbler {:nombre "Dilectante Arcano" :pagina 0 :texto "Aprendes 3 hechizos de mago que siempre tienes preparados; gastas psi para obtener ranuras de hechizo: 2 psi para nivel 1, 3 psi para nivel 2, 5 psi para nivel 3, 6 psi para nivel 4, 7 psi para nivel 5."}
+    :arcane-magazine {:nombre "Arca Arcana" :pagina 0 :texto "Elaboras una bolsa de cuero que puede producir 40 proyectiles cada descanso largo y 10 proyectiles cada descanso corto."}
+    :arcane-shot {:nombre "Disparo Arcano" :pagina 0 :texto "Cuando disparas una flecha mágica como parte de un Ataque, puedes usar una Opción de Disparo Arcano."}
+    :archery-fighting-style {:nombre "Estilo de Combate: Arquería" :pagina 0 :texto "Obtienes un bonificador de +2 a las tiradas de ataque que hagas con armas a distancia."}
+    :aspect-of-the-beast-bear {:nombre "Aspecto de la Bestia: Oso" :pagina 0 :texto "Capacidad de carga x2, ventaja en comprobaciones de Fuerza para levantar, empujar, tirar o romper."}
+    :aspect-of-the-beast-eagle {:nombre "Aspecto de la Bestia: Águila" :pagina 0 :texto "Ves con claridad hasta 1 milla como si estuviera a no más de 100 pies, sin desventaja en comprobaciones de Percepción en luz tenue."}
+    :aspect-of-the-beast-elk {:nombre "Aspecto de la Bestia: Alce" :pagina 0 :texto "Ritmo de viaje doble."}
+    :aspect-of-the-beast-wolf {:nombre "Aspecto de la Bestia: Lobo" :pagina 0 :texto "Rastreas a ritmo rápido, te mueves sigilosamente a ritmo normal."}
+    :aspect-of-the-moon {:nombre "Aspecto de la Luna" :pagina 0 :texto "No necesitas dormir y no puedes ser forzado a dormir."}
+    :aspect-of-the-moon-uaww {:nombre "Aspecto de la Luna (UAWW)" :pagina 0 :texto "No necesitas dormir y no puedes ser forzado a dormir."}
+    :assess-foe {:nombre "Evaluar Enemigo" :pagina 0 :texto "Aprendes los PG actuales de una criatura y sus inmunidades, resistencias y vulnerabilidades."}
+    :aura-of-the-guardian {:nombre "Aura del Guardián" :pagina 0 :texto "Absorbes mágicamente el daño que recibiría un aliado."}
+    :aura-sight-psychic-focus {:nombre "Visión de Aura: Foco Psíquico" :pagina 0 :texto "Ventaja en comprobaciones de Perspicacia."}
+    :avatar-of-speed {:nombre "Avatar de Velocidad" :pagina 0 :texto "Un aliado puede usar Acción de Embestida como acción de bonificación."}
+    :battlerager-armor {:nombre "Armadura de Furibundo" :pagina 0 :texto "Puedes usar armadura con pinchos como arma."}
+    :battlerager-charge {:nombre "Carga de Furibundo" :pagina 0 :texto "Embestida mientras estás furioso."}
+    :beacon {:nombre "Faro" :pagina 0 :texto "Creas una luz brillante con radio de 20 pies."}
+    :benign-transposition {:nombre "Transposición Benigna" :pagina 0 :texto "Te teletransportas a un espacio desocupado o intercambias espacios con una criatura dispuesta Pequeña o Mediana."}
+    :bestial-claws {:nombre "Garras Bestiales" :pagina 0 :texto "Ataque con arma cuerpo a cuerpo, 1d10 cortante por psi."}
+    :bestial-form-psychic-focus {:nombre "Forma Bestial: Foco Psíquico" :pagina 0 :texto "Ventaja en comprobaciones de Sabiduría."}
+    :bestial-transformation-amphibious {:nombre "Transformación Bestial: Anfibia" :pagina 0 :texto "Puedes respirar aire o agua."}
+    :bestial-transformation-climbing {:nombre "Transformación Bestial: Trepadora" :pagina 0 :texto "Ganas velocidad de escalada igual a tu velocidad de marcha."}
+    :bestial-transformation-flight {:nombre "Transformación Bestial: Vuelo" :pagina 0 :texto "Ganas velocidad de vuelo igual a tu velocidad de marcha."}
+    :bestial-transformation-keen-senses {:nombre "Transformación Bestial: Sentidos Aguados" :pagina 0 :texto "Ventaja en comprobaciones de Percepción."}
+    :bestial-transformation-perfect-senses {:nombre "Transformación Bestial: Sentidos Perfectos" :pagina 0 :texto "Ves criaturas e objetos invisibles, incluso si estás cegado."}
+    :bestial-transformation-swimming {:nombre "Transformación Bestial: Natación" :pagina 0 :texto "Ganas velocidad de natación igual a tu velocidad de marcha."}
+    :bestial-transformation-tough-hide {:nombre "Transformación Bestial: Piel Dura" :pagina 0 :texto "Ganas bonificador de +2 a la CA."}
+    :blade-flourish {:nombre "Floreo de Hoja" :pagina 0 :texto "Haces un ataque con arma cuerpo a cuerpo con una de las opciones de Floreo de Hoja y ganas +10 pies de velocidad de marcha."}
+    :blade-flourish-defensive-flourish {:nombre "Floreo de Hoja: Floreo Defensivo" :pagina 0 :texto "Añades un dado de Inspiración Bárdica a tu CA."}
+    :blade-flourish-mobile-flourish {:nombre "Floreo de Hoja: Floreo Móvil" :pagina 0 :texto "Si el ataque impacta, usas un dado de Inspiración Bárdica para empujar al objetivo 5 + la tirada de Inspiración Bárdica pies lejos, y puedes usar tu reacción para moverte a 5 pies del objetivo."}
+    :blade-flourish-slashing-flourish {:nombre "Floreo de Hoja: Floreo Cortante" :pagina 0 :texto "Si el ataque impacta, haces daño igual a un dado de Inspiración Bárdica a otras criaturas de tu elección."}
+    :blade-mastery-feat {:nombre "Dote Maestría con la Espada" :pagina 0 :texto "Has dominado la espada bastarda, espada larga, estoque, cimitarra y espada corta. Con ellas ganas +1 a la tirada de ataque. Tienes ventaja en ataques de oportunidad con el arma."}
+    :blade-mastery-feat-reaction {:nombre "Dote Maestría con la Espada: Reacción" :pagina 0 :texto "En tu turno, ganas un bonificador de +1 a tu CA hasta el inicio de tu próximo turno."}
+    :blade-meld {:nombre "Fusión de Hoja" :pagina 0 :texto "Un arma de una mano se vuelve parte de tu mano."}
+    :blessed-healer {:nombre "Sanador Bendito" :pagina 0 :texto "Cuando lanzas hechizos que curan a una criatura distinta de ti, recuperas 2 + nivel del hechizo PG."}
+    :blessing-of-the-trickster {:nombre "Bendición del Trickster" :pagina 0 :texto "Das a otra criatura ventaja en comprobaciones de Sigilo."}
+    :blessings-of-knowledge-skills {:nombre "Bendiciones del Conocimiento: Habilidades" :pagina 0 :texto "Te vuelves competente en una herramienta o habilidad durante 10 min."}
+    :blindsense {:nombre "Sentido Ciego" :pagina 0 :texto "Conoces la ubicación de criaturas ocultas o invisibles a 10 pies."}
+    :blur-of-motion {:nombre "Desenfoque de Movimiento" :pagina 0 :texto "Te vuelves invisible durante tu movimiento."}
+    :book-of-shadows-cantrips {:nombre "Libro de Sombras: Trucos" :pagina 0 :texto "Tienes un libro de hechizos con 3 trucos extra."}
+    :breadth-of-knowledge {:nombre "Amplitud de Conocimientos" :pagina 0 :texto "Ganas dos competencias en habilidades o herramientas."}
+    :brute-force-psychic-focus {:nombre "Fuerza Bruta: Foco Psíquico" :pagina 0 :texto "Ventaja en comprobaciones de Atletismo."}
+    :brute-strike {:nombre "Golpe Bruto" :pagina 0 :texto "Ganas bonificador de +1d6 a daño de ataque por psi."}
+    :bulwark {:nombre "Baluarte" :pagina 0 :texto "Cuando usas Indomable, extiendes el beneficio a 1 aliado."}
     :air-genasi {:nombre "Genasi del aire" :pagina 0 :texto "Los genasi del aire descienden de los príncipes del aire elementales. Tienen una velocidad de 30 pies y pueden contener la respiración indefinidamente mientras no estén incapacitados."}
     :channel-divinity-abjure-enemy {:nombre "Canalizar divinidad: Abjurar enemigo" :pagina 0 :texto "Como acción, muestras tu símbolo sagrado y dices una plegaria de denuncia, usando tu Canalizar divinidad. Elige una criatura que puedas ver en un radio de 60 pies de ti. Esa criatura debe hacer una tirada de salvación de Sabiduría, a menos que sea inmune a quedar amedrentada. Los infernales y los no muertos tienen desventaja en esta tirada de salvación. Si falla la tirada, la criatura queda amedrentada durante 1 minuto o hasta que reciba cualquier daño. Mientras esté amedrentada, su velocidad es 0 y no puede beneficiarse de ningún bonificador a su velocidad. Si supera la tirada, su velocidad se reduce a la mitad durante 1 minuto o hasta que la criatura reciba cualquier daño."}
     :channel-divinity-arcane-abjuration {:nombre "Canalizar divinidad: Abjuración arcana" :pagina 0 :texto "A partir del 2º nivel, puedes usar tu Canalizar divinidad para abjurar criaturas de otros planos. Como acción, muestras tu símbolo sagrado y un celestial, elemental, feérico o infernal de tu elección que esté en un radio de 30 pies de ti debe hacer una tirada de salvación de Sabiduría, siempre que la criatura pueda verte u oírte. Si la criatura falla la tirada de salvación, queda expulsada durante 1 minuto o hasta que reciba cualquier daño.\n\nUna criatura expulsada debe dedicar sus turnos a intentar alejarse de ti lo más posible y no puede terminar voluntariamente su movimiento en un espacio a 30 pies o menos de ti. Tampoco puede usar reacciones. Como acción, solo puede usar la acción de Correr o intentar escapar de un efecto que le impida moverse. Si no hay adónde moverse, la criatura puede usar la acción de Esquivar.\n\nCuando alcanzas el 5º nivel, si una criatura falla su tirada de salvación contra tu rasgo Abjuración arcana, la criatura queda desterrada durante 1 minuto (como en el conjuro destierro, sin concentración) si no está en su plano de origen y su grado de desafío es igual o inferior al umbral indicado: nivel 5 de clérigo, ND 1/2 o menor; nivel 8, ND 1 o menor; nivel 11, ND 2 o menor; nivel 14, ND 3 o menor; nivel 17, ND 4 o menor."}
@@ -1380,7 +1428,7 @@
     :water-genasi {:nombre "Genasi del agua" :pagina 0 :texto "Los genasi del agua descienden de los príncipes del agua elementales. Puedes respirar aire y agua y tienes una velocidad de nado de 30 pies. Conoces el truco moldear agua. A partir del 3º nivel, puedes lanzar el conjuro crear o destruir agua como conjuro de 2º nivel una vez con este rasgo, y recuperas la capacidad de lanzarlo de esta forma cuando terminas un descanso largo. Tienes resistencia al daño por ácido."}
     :aarakocra {:nombre "Aarakocra" :pagina 0 :texto "Los aarakocra son humanoides alados que pueden volar. Tienen una velocidad de 25 pies caminando y de 50 pies volando si no llevan armadura media o pesada."}
     :aasimar {:nombre "Aasimar" :pagina 0 :texto "Los aasimar descienden de seres celestiales. Tienen visión en la oscuridad y, a partir del 3º nivel, pueden transformarse en su forma celestial una vez por cada descanso largo."}
-    :ability-score-improvement-or-feat {:nombre "Mejora de puntuación de característica o dote" :pagina 0 :texto "Al alcanzar los niveles 4, 8, 12, 16 y 19, puedes aumentar una puntuación de característica en 2, o dos puntuaciones en 1 cada una (hasta un máximo de 20), o bien elegir una dote."}
+    :ability-score-improvement-or-feat {:nombre "Mejora de Puntuación de Característica o Dote" :pagina 0 :texto "Al alcanzar los niveles 4, 8, 12, 16 y 19, puedes aumentar una puntuación de característica en 2, o dos puntuaciones en 1 cada una (hasta un máximo de 20), o bien elegir una dote."}
     :ability-score-increase {:nombre "Aumento de puntuación de característica" :pagina 0 :texto "Puedes aumentar una puntuación de característica en 2, o dos puntuaciones en 1 cada una, hasta un máximo de 20."}
     :ability-scores {:nombre "Puntuaciones de característica" :pagina 0 :texto "Tus seis características son Fuerza, Destreza, Constitución, Inteligencia, Sabiduría y Carisma."}
     :acid-spray {:nombre "Pulverización ácida" :pagina 0 :texto "Si recibes daño perforante o cortante, las criaturas a 5 pies o menos de ti reciben 2d6 de daño por ácido."}
