@@ -2695,6 +2695,120 @@
 
 
   :features {
+    :saving-throw-proficiency {:nombre "salvación tirada Proficiency" :pagina 0 :texto "salvación tirada Proficiency"}
+    :song-of-defense {:nombre "Song de Defense" :pagina 0 :texto "Song de Defense"}
+    :song-of-victory {:nombre "Song de Victory" :pagina 0 :texto "Song de Victory"}
+    :soothing-presence {:nombre "Soothing Presence" :pagina 0 :texto "Soothing Presence"}
+    :soul-knife {:nombre "Soul Knife" :pagina 0 :texto "Soul Knife"}
+    :soul-of-artifice {:nombre "Soul de Artifice" :pagina 0 :texto "Soul de Artifice"}
+    :soul-of-deceit {:nombre "Soul de Deceit" :pagina 0 :texto "Soul de Deceit"}
+    :soul-of-the-forge {:nombre "Soul de del Forge" :pagina 0 :texto "Soul de del Forge"}
+    :soul-of-the-raven {:nombre "Soul de del Raven" :pagina 0 :texto "Soul de del Raven"}
+    :soul-of-the-sea {:nombre "Soul de del Sea" :pagina 0 :texto "Soul de del Sea"}
+    :spear-mastery {:nombre "Spear Mastery" :pagina 0 :texto "Spear Mastery"}
+    :spear-mastery-feat {:nombre "Spear Mastery Dote" :pagina 0 :texto "Spear Mastery Dote"}
+    :spectral-form {:nombre "Spectral Form" :pagina 0 :texto "Spectral Form"}
+    :speech-of-beast-and-leaf {:nombre "Speech de Beast y Leaf" :pagina 0 :texto "Speech de Beast y Leaf"}
+    :speech-of-the-woods {:nombre "Speech de del Woods" :pagina 0 :texto "Speech de del Woods"}
+    :spell-breaker {:nombre "hechizo Breaker" :pagina 0 :texto "hechizo Breaker"}
+    :spell-class {:nombre "hechizo Class" :pagina 0 :texto "hechizo Class"}
+    :spell-mastery {:nombre "hechizo Mastery" :pagina 0 :texto "hechizo Mastery"}
+    :spell-secrets {:nombre "hechizo Secrets" :pagina 0 :texto "hechizo Secrets"}
+    :spell-sniper-spell-class {:nombre "hechizo Sniper: hechizo Class" :pagina 0 :texto "hechizo Sniper: hechizo Class"}
+    :spellaster-class {:nombre "Spellaster Class" :pagina 0 :texto "Spellaster Class"}
+    :spellcasting-ability {:nombre "Spellcasting habilidad" :pagina 0 :texto "Spellcasting habilidad"}
+    :spellcasting-equipment {:nombre "Spellcasting Equipment" :pagina 0 :texto "Spellcasting Equipment"}
+    :spiked-armor-attack {:nombre "Spiked armadura Attack" :pagina 0 :texto "Spiked armadura Attack"}
+    :spiked-retribution {:nombre "Spiked Retribution" :pagina 0 :texto "Spiked Retribution"}
+    :spirit-shield {:nombre "Spirit escudo" :pagina 0 :texto "Spirit escudo"}
+    :spirit-totem {:nombre "Spirit Totem" :pagina 0 :texto "Spirit Totem"}
+    :stalkers-dodge {:nombre "Stalker's Dodge" :pagina 0 :texto "Stalker's Dodge"}
+    :stalkers-fury {:nombre "Stalker's Fury" :pagina 0 :texto "Stalker's Fury"}
+    :stand-against-the-tide {:nombre "Stand Against del Tide" :pagina 0 :texto "Stand Against del Tide"}
+    :standard {:nombre "Standard" :pagina 0 :texto "Standard"}
+    :steady-aim {:nombre "Steady Aim" :pagina 0 :texto "Steady Aim"}
+    :steady-eye {:nombre "Steady Eye" :pagina 0 :texto "Steady Eye"}
+    :steel-hide {:nombre "Steel Hide" :pagina 0 :texto "Steel Hide"}
+    :steel-will {:nombre "Steel Will" :pagina 0 :texto "Steel Will"}
+    :step-of-a-dozen-paces {:nombre "Step de a Dozen Paces" :pagina 0 :texto "Step de a Dozen Paces"}
+    :step-of-the-wind {:nombre "Step de del Wind" :pagina 0 :texto "Step de del Wind"}
+    :stone-aegis {:nombre "Stone Aegis" :pagina 0 :texto "Stone Aegis"}
+    :stone-camouflage {:nombre "Stone Camouflage" :pagina 0 :texto "Stone Camouflage"}
+    :stone-sorcery {:nombre "Stone Sorcery" :pagina 0 :texto "Stone Sorcery"}
+    :stones-durability {:nombre "Stones Durability" :pagina 0 :texto "Stones Durability"}
+    :stones-edge {:nombre "Stone's Edge" :pagina 0 :texto "Stone's Edge"}
+    :stones-endurance {:nombre "Stone's Endurance" :pagina 0 :texto "Stone's Endurance"}
+    :storm-guide-rain {:nombre "Storm Guide: Rain" :pagina 0 :texto "Storm Guide: Rain"}
+    :storm-guide-wind {:nombre "Storm Guide: Wind" :pagina 0 :texto "Storm Guide: Wind"}
+    :storm-of-claws-and-fangs {:nombre "Storm de Claws y Fangs" :pagina 0 :texto "Storm de Claws y Fangs"}
+    :storm-sorcery {:nombre "Storm Sorcery" :pagina 0 :texto "Storm Sorcery"}
+    :stormborn {:nombre "Stormborn" :pagina 0 :texto "Stormborn"}
+    :storms-fury {:nombre "Storm's Fury" :pagina 0 :texto "Storm's Fury"}
+    :strategic-mind {:nombre "Strategic Mind" :pagina 0 :texto "Strategic Mind"}
+    :strength {:nombre "Strength" :pagina 0 :texto "Strength"}
+    :strength-before-death {:nombre "Strength Before Death" :pagina 0 :texto "Strength Before Death"}
+    :strength-of-mind {:nombre "Strength de Mind" :pagina 0 :texto "Strength de Mind"}
+    :stroke-of-luck {:nombre "Stroke de Luck" :pagina 0 :texto "Stroke de Luck"}
+    :stunned {:nombre "Stunned" :pagina 0 :texto "Stunned"}
+    :subrace {:nombre "Subrace" :pagina 0 :texto "Subrace"}
+    :subtle-spell {:nombre "Subtle hechizo" :pagina 0 :texto "Subtle hechizo"}
+    :sudden-shift {:nombre "Sudden Shift" :pagina 0 :texto "Sudden Shift"}
+    :summon-bonded-weapon {:nombre "Summon Bonded arma" :pagina 0 :texto "Summon Bonded arma"}
+    :sun-shield {:nombre "Sun escudo" :pagina 0 :texto "Sun escudo"}
+    :superior-artificer {:nombre "Superior Artificer" :pagina 0 :texto "Superior Artificer"}
+    :superior-attunement {:nombre "Superior Attunement" :pagina 0 :texto "Superior Attunement"}
+    :superior-beasts-defense {:nombre "Superior Beast's Defense" :pagina 0 :texto "Superior Beast's Defense"}
+    :superior-hunters-defense {:nombre "Superior Cazador's Defense" :pagina 0 :texto "Superior Cazador's Defense"}
+    :superior-pact-weapon {:nombre "Superior Pact arma" :pagina 0 :texto "Superior Pact arma"}
+    :superior-teleportation {:nombre "Superior Teleportation" :pagina 0 :texto "Superior Teleportation"}
+    :supernatural-defense {:nombre "Supernatural Defense" :pagina 0 :texto "Supernatural Defense"}
+    :supreme-healing {:nombre "Supreme Healing" :pagina 0 :texto "Supreme Healing"}
+    :surge-of-health {:nombre "Surge de Health" :pagina 0 :texto "Surge de Health"}
+    :surprise-attack {:nombre "Surprise Attack" :pagina 0 :texto "Surprise Attack"}
+    :survivor {:nombre "Survivor" :pagina 0 :texto "Survivor"}
+    :swamp {:nombre "Swamp" :pagina 0 :texto "Swamp"}
+    :swashbuckler {:nombre "Swashbuckler" :pagina 0 :texto "Swashbuckler"}
+    :sweeping-cinder-strike {:nombre "Sweeping Cinder Strike" :pagina 0 :texto "Sweeping Cinder Strike"}
+    :swift-step-draught {:nombre "Swift Step Draught" :pagina 0 :texto "Swift Step Draught"}
+    :swim {:nombre "Swim" :pagina 0 :texto "Swim"}
+    :sword-coast-adventurers-guide {:nombre "Sword Coast Adventurer's Guide" :pagina 0 :texto "Sword Coast Adventurer's Guide"}
+    :sword-coast-variant {:nombre "Sword Coast Variant" :pagina 0 :texto "Sword Coast Variant"}
+    :tabaxi {:nombre "Tabaxi" :pagina 0 :texto "Tabaxi"}
+    :talons {:nombre "Talons" :pagina 0 :texto "Talons"}
+    :tanglefoot-bag {:nombre "Tanglefoot Bag" :pagina 0 :texto "Tanglefoot Bag"}
+    :tavern-brawler-grapple {:nombre "Tavern Brawler: Grapple" :pagina 0 :texto "Tavern Brawler: Grapple"}
+    :telekinetic-barrier {:nombre "Telekinetic Barrier" :pagina 0 :texto "Telekinetic Barrier"}
+    :telepathic-contact {:nombre "Telepathic Contact" :pagina 0 :texto "Telepathic Contact"}
+    :telepathic-contact-psychic-focus {:nombre "Telepathic Contact: Psychic Focus" :pagina 0 :texto "Telepathic Contact: Psychic Focus"}
+    :telepathy {:nombre "Telepathy" :pagina 0 :texto "Telepathy"}
+    :tempestuous-magic {:nombre "Tempestuous Magic" :pagina 0 :texto "Tempestuous Magic"}
+    :the-archfey {:nombre "del Archfey" :pagina 0 :texto "del Archfey"}
+    :the-celestial {:nombre "del Celestial" :pagina 0 :texto "del Celestial"}
+    :the-fiend {:nombre "del Fiend" :pagina 0 :texto "del Fiend"}
+    :the-hexblade {:nombre "del Hexblade" :pagina 0 :texto "del Hexblade"}
+    :the-raven-queen {:nombre "del Raven Queen" :pagina 0 :texto "del Raven Queen"}
+    :the-undying {:nombre "del Undying" :pagina 0 :texto "del Undying"}
+    :there-and-back-again {:nombre "There y Back Again" :pagina 0 :texto "There y Back Again"}
+    :thief {:nombre "Thief" :pagina 0 :texto "Thief"}
+    :thiefs-reflexes {:nombre "Thief's Reflexes" :pagina 0 :texto "Thief's Reflexes"}
+    :third-eye {:nombre "Third Eye" :pagina 0 :texto "Third Eye"}
+    :third-eye-psychic-focus {:nombre "Third Eye: Psychic Focus" :pagina 0 :texto "Third Eye: Psychic Focus"}
+    :thirsting-blade {:nombre "Thirsting Blade" :pagina 0 :texto "Thirsting Blade"}
+    :thousand-forms {:nombre "Thousand Forms" :pagina 0 :texto "Thousand Forms"}
+    :three-skills-or-tools {:nombre "Three Skills o Tools" :pagina 0 :texto "Three Skills o Tools"}
+    :thunder-cannon {:nombre "Thunder Cannon" :pagina 0 :texto "Thunder Cannon"}
+    :thunder-clap {:nombre "Thunder Clap" :pagina 0 :texto "Thunder Clap"}
+    :thunder-monger {:nombre "Thunder Monger" :pagina 0 :texto "Thunder Monger"}
+    :thunderstone {:nombre "Thunderstone" :pagina 0 :texto "Thunderstone"}
+    :tiefling-variant {:nombre "Tiefling Variant" :pagina 0 :texto "Tiefling Variant"}
+    :tipsy-sway {:nombre "Tipsy Sway" :pagina 0 :texto "Tipsy Sway"}
+    :tomb-of-levistus {:nombre "Tomb de Levistus" :pagina 0 :texto "Tomb de Levistus"}
+    :tomb-of-levistus-uaww {:nombre "Tomb de Levistus (UAWW)" :pagina 0 :texto "Tomb de Levistus (UAWW)"}
+    :tongue-of-the-sun-and-moon {:nombre "Tongue de del Sun y Moon" :pagina 0 :texto "Tongue de del Sun y Moon"}
+    :tool {:nombre "Tool" :pagina 0 :texto "Tool"}
+    :tool-language-proficiencies {:nombre "Tool / Idioma Proficiencies" :pagina 0 :texto "Tool / Idioma Proficiencies"}
+    :tool-or-musical-instrument {:nombre "Tool o Musical Instrument" :pagina 0 :texto "Tool o Musical Instrument"}
+    :tool-proficiencies {:nombre "Tool Proficiencies" :pagina 0 :texto "Tool Proficiencies"}
     :prone {:nombre "Prone" :pagina 0 :texto "Prone"}
     :protection {:nombre "Protection" :pagina 0 :texto "Protection"}
     :protection-domain {:nombre "Protection Domain" :pagina 0 :texto "Protection Domain"}
