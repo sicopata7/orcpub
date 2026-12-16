@@ -1347,6 +1347,17 @@
   }
 
   :features {
+    :by-popular-demand {:nombre "Por Demanda Popular" :pagina 0 :texto "Puedes encontrar un lugar para actuar, en el que recibirás comida y alojamiento gratis."}
+    :caiphons-beacon {:nombre "Baliza de Caiphon" :pagina 0 :texto "Tienes ventaja en las tiradas de ataque contra objetivos encantados."}
+    :call-to-the-wave {:nombre "Llamada a la Ola" :pagina 0 :texto "Tienes el truco 'forma del agua'; en el nivel 3 puedes lanzar crear o destruir agua como hechizo de 2.do nivel."}
+    :celerity-psychic-focus {:nombre "Celeridad: Foco Psíquico" :pagina 0 :texto "+10 pies de velocidad de marcha."}
+    :chronicle-of-the-raven-queen {:nombre "Crónica de la Reina Cuervo" :pagina 0 :texto "Ganas la habilidad de ver a través de objetos hasta 30 pies, con visión en la oscuridad dentro de ese rango."}
+    :city-streets {:nombre "Calles de la Ciudad" :pagina 0 :texto "Puedes viajar al doble de tu velocidad normal entre ubicaciones de la ciudad."}
+    :claw-of-acamar {:nombre "Garra de Acamar" :pagina 0 :texto "Creas un fléail con la propiedad de alcance. Puedes gastar una ranura de hechizo para infligir 2d8 de daño necrótico extra por nivel de ranura cuando impactes con él. La velocidad de la criatura también se reduce a 0 hasta el final de tu próximo turno."}
+    :cleansing-touch {:nombre "Toque Purificador" :pagina 0 :texto "Termina un hechizo en ti mismo o en una criatura dispuesta."}
+    :consumptive-knife {:nombre "Cuchillo Consuntivo" :pagina 0 :texto "Cuando asesinas con tu cuchillo del alma, retienes 2 PG."}
+    :coordinated-attack {:nombre "Ataque Coordinado" :pagina 0 :texto "Cuando Atacas en tu turno, tu compañero puede usar su reacción para hacer un ataque cuerpo a cuerpo."}
+    :corona-of-light {:nombre "Corona de Luz" :pagina 0 :texto "Emite luz brillante durante 60 pies y 30 más allá; los enemigos en la luz brillante tienen desventaja en las tiradas de salvación contra hechizos que infligen daño radiante o de fuego."}
     :alchemists-satchel {:nombre "Bolsa del Alquimista" :pagina 0 :texto "Elaboras una bolsa que contiene tus materiales alquímicos."}
     :all-eyes-on-you {:nombre "Todas las Miradas sobre Ti" :pagina 0 :texto "Interés de eruditos, nobles y mercaderes."}
     :ancestral-protectors {:nombre "Protectores Ancestrales" :pagina 0 :texto "Mientras estás furioso, la primera criatura que impactes con un ataque en tu turno obtiene desventaja en ataques que no te tengan a ti como objetivo, y otras criaturas tienen resistencia a los ataques del objetivo."}
