@@ -2695,6 +2695,136 @@
 
 
   :features {
+    :feats {:nombre "Dotes" :pagina 0 :texto "Dotes"}
+    :feature {:nombre "Rasgo" :pagina 0 :texto "Rasgo"}
+    :feinting-attack-maneuver {:nombre "Feinting Attack Maniobra" :pagina 0 :texto "Feinting Attack Maniobra"}
+    :fell-handed {:nombre "Fell Handed" :pagina 0 :texto "Fell Handed"}
+    :fell-handed-feat {:nombre "Fell Handed Dote" :pagina 0 :texto "Fell Handed Dote"}
+    :feral {:nombre "Feral" :pagina 0 :texto "Feral"}
+    :ferocious-charger {:nombre "Ferocious Charger" :pagina 0 :texto "Ferocious Charger"}
+    :fey-presence {:nombre "Fey Presence" :pagina 0 :texto "Fey Presence"}
+    :ffolk {:nombre "Ffolk" :pagina 0 :texto "Ffolk"}
+    :fighting-spirit {:nombre "Espíritu de lucha" :pagina 0 :texto "Espíritu de lucha"}
+    :fighting-words {:nombre "Fighting Words" :pagina 0 :texto "Fighting Words"}
+    :firbolg {:nombre "Firbolg" :pagina 0 :texto "Firbolg"}
+    :fire-form {:nombre "Forma de fuego" :pagina 0 :texto "Forma de fuego"}
+    :fist-of-four-thunders {:nombre "Puño of Four Thunders" :pagina 0 :texto "Puño of Four Thunders"}
+    :fist-of-unbroken-air {:nombre "Puño of Unbroken Air" :pagina 0 :texto "Puño of Unbroken Air"}
+    :five-javelins {:nombre "Five Javelins" :pagina 0 :texto "Five Javelins"}
+    :flail-mastery {:nombre "Flail Mastery" :pagina 0 :texto "Flail Mastery"}
+    :flail-mastery-feat {:nombre "Flail Mastery Dote" :pagina 0 :texto "Flail Mastery Dote"}
+    :flames-of-the-phoenix {:nombre "Llamas del Fénix" :pagina 0 :texto "Llamas del Fénix"}
+    :fleet-of-foot {:nombre "Pie Ligero" :pagina 0 :texto "Pie Ligero"}
+    :flurry-of-blows {:nombre "Ráfaga de golpes" :pagina 0 :texto "Ráfaga de golpes"}
+    :foe {:nombre "Enemigo" :pagina 0 :texto "Enemigo"}
+    :foe-slayer {:nombre "Enemigo Slayer" :pagina 0 :texto "Enemigo Slayer"}
+    :forceful-query {:nombre "Forceful Query" :pagina 0 :texto "Forceful Query"}
+    :forest {:nombre "Bosque" :pagina 0 :texto "Bosque"}
+    :forge-domain {:nombre "Dominio de la Forja" :pagina 0 :texto "Dominio de la Forja"}
+    :frightened {:nombre "Frightened" :pagina 0 :texto "Frightened"}
+    :frost-lance {:nombre "Lanza de escarcha" :pagina 0 :texto "Lanza de escarcha"}
+    :frost-lance-uaww {:nombre "Lanza de escarcha (UAWW)" :pagina 0 :texto "Lanza de escarcha (UAWW)"}
+    :frozen-rain {:nombre "Frozen Rain" :pagina 0 :texto "Frozen Rain"}
+    :frozen-santuary {:nombre "Frozen Santuary" :pagina 0 :texto "Frozen Santuary"}
+    :fury-of-the-small {:nombre "Furia de los pequeños" :pagina 0 :texto "Furia de los pequeños"}
+    :gaze-of-khirad {:nombre "Gaze of Khirad" :pagina 0 :texto "Gaze of Khirad"}
+    :ghostly-gaze {:nombre "Ghostly Gaze" :pagina 0 :texto "Ghostly Gaze"}
+    :ghostwise {:nombre "Ghostwise" :pagina 0 :texto "Ghostwise"}
+    :giant-form {:nombre "Giant Form" :pagina 0 :texto "Giant Form"}
+    :giant-growth {:nombre "Crecimiento de gigante" :pagina 0 :texto "Crecimiento de gigante"}
+    :giant-growth-psychic-focus {:nombre "Crecimiento de gigante: Psychic Focus" :pagina 0 :texto "Crecimiento de gigante: Psychic Focus"}
+    :giant-killer {:nombre "Giant Killer" :pagina 0 :texto "Giant Killer"}
+    :gift-of-the-depths {:nombre "Don de las profundidades" :pagina 0 :texto "Don de las profundidades"}
+    :gladiator-weapon {:nombre "Gladiator Weapon" :pagina 0 :texto "Gladiator Weapon"}
+    :goading-attack-maneuver {:nombre "Goading Attack Maniobra" :pagina 0 :texto "Goading Attack Maniobra"}
+    :gold {:nombre "Gold" :pagina 0 :texto "Gold"}
+    :goring-rush {:nombre "Goring Rush" :pagina 0 :texto "Goring Rush"}
+    :gourmand {:nombre "Gourmand" :pagina 0 :texto "Gourmand"}
+    :gourmand-feat {:nombre "Gourmand Dote" :pagina 0 :texto "Gourmand Dote"}
+    :grappled {:nombre "Grappled" :pagina 0 :texto "Grappled"}
+    :grasp {:nombre "Agarre" :pagina 0 :texto "Agarre"}
+    :grasp-of-hadar {:nombre "Agarre of Hadar" :pagina 0 :texto "Agarre of Hadar"}
+    :grasp-of-hadar-uaww {:nombre "Agarre of Hadar (UAWW)" :pagina 0 :texto "Agarre of Hadar (UAWW)"}
+    :grassland {:nombre "Grassland" :pagina 0 :texto "Grassland"}
+    :grave-domain {:nombre "Grave Domain" :pagina 0 :texto "Grave Domain"}
+    :gray-dwarf-duerger {:nombre "Gray Dwarf (Duerger)" :pagina 0 :texto "Gray Dwarf (Duerger)"}
+    :great-weapon-fighting {:nombre "Gran Weapon Fighting" :pagina 0 :texto "Gran Weapon Fighting"}
+    :great-weapon-fighting-style {:nombre "Gran Weapon Fighting Style" :pagina 0 :texto "Gran Weapon Fighting Style"}
+    :great-weapon-master {:nombre "Maestro de armas grandes" :pagina 0 :texto "Maestro de armas grandes"}
+    :green {:nombre "Verde" :pagina 0 :texto "Verde"}
+    :green-lords-gift {:nombre "Verde Lord's Gift" :pagina 0 :texto "Verde Lord's Gift"}
+    :grudge-bearer {:nombre "Grudge Bearer" :pagina 0 :texto "Grudge Bearer"}
+    :grudge-bearer-feat {:nombre "Grudge Bearer Dote" :pagina 0 :texto "Grudge Bearer Dote"}
+    :guardian-spirit {:nombre "Guardián Spirit" :pagina 0 :texto "Guardián Spirit"}
+    :guild-membership {:nombre "Guild Membership" :pagina 0 :texto "Guild Membership"}
+    :guild-merchant {:nombre "Guild Merchant" :pagina 0 :texto "Guild Merchant"}
+    :gunsmith {:nombre "Gunsmith" :pagina 0 :texto "Gunsmith"}
+    :gur {:nombre "Gur" :pagina 0 :texto "Gur"}
+    :half-elf-variant {:nombre "Half-Elf Variant" :pagina 0 :texto "Half-Elf Variant"}
+    :halruaan {:nombre "Halruaan" :pagina 0 :texto "Halruaan"}
+    :hammer-of-inquisition {:nombre "Hammer of Inquisition" :pagina 0 :texto "Hammer of Inquisition"}
+    :hammering-horns {:nombre "Hammering Horns" :pagina 0 :texto "Hammering Horns"}
+    :haunted-one {:nombre "Haunted One" :pagina 0 :texto "Haunted One"}
+    :healer-feat {:nombre "Healer Dote" :pagina 0 :texto "Healer Dote"}
+    :healing-draught {:nombre "Healing Draught" :pagina 0 :texto "Healing Draught"}
+    :healing-light {:nombre "Luz curativa" :pagina 0 :texto "Luz curativa"}
+    :heart-of-darkness {:nombre "Heart of Darkness" :pagina 0 :texto "Heart of Darkness"}
+    :heightened-spell {:nombre "Hechizo potenciado" :pagina 0 :texto "Hechizo potenciado"}
+    :hellfire {:nombre "Hellfire" :pagina 0 :texto "Hellfire"}
+    :hexblades-curse {:nombre "Hexblade's Curse" :pagina 0 :texto "Hexblade's Curse"}
+    :hidden-step {:nombre "Paso oculto" :pagina 0 :texto "Paso oculto"}
+    :high-elf-cantrip {:nombre "High Elf Cantrip" :pagina 0 :texto "High Elf Cantrip"}
+    :hold-breath {:nombre "Hold Breath" :pagina 0 :texto "Hold Breath"}
+    :hold-the-line {:nombre "Mantener la línea" :pagina 0 :texto "Mantener la línea"}
+    :holy-nimbus {:nombre "Nimbo sagrado" :pagina 0 :texto "Nimbo sagrado"}
+    :homebrew {:nombre "Homebrew" :pagina 0 :texto "Homebrew"}
+    :horde-breaker {:nombre "Rompehordas" :pagina 0 :texto "Rompehordas"}
+    :horns {:nombre "Horns" :pagina 0 :texto "Horns"}
+    :hour-of-reaping {:nombre "Hour of Reaping" :pagina 0 :texto "Hour of Reaping"}
+    :human-determination {:nombre "Human Determination" :pagina 0 :texto "Human Determination"}
+    :hungry-jaws {:nombre "Hungry Jaws" :pagina 0 :texto "Hungry Jaws"}
+    :hungry-lighting {:nombre "Hungry Lighting" :pagina 0 :texto "Hungry Lighting"}
+    :hunter-conclave {:nombre "Cazador Conclave" :pagina 0 :texto "Cazador Conclave"}
+    :hunters-mysticism {:nombre "Cazador's Mysticism" :pagina 0 :texto "Cazador's Mysticism"}
+    :hunters-prey {:nombre "Presa del cazador" :pagina 0 :texto "Presa del cazador"}
+    :ice-barrier {:nombre "Barrera de hielo" :pagina 0 :texto "Barrera de hielo"}
+    :ice-sheet {:nombre "Hielo Sheet" :pagina 0 :texto "Hielo Sheet"}
+    :ice-spike {:nombre "Hielo Spike" :pagina 0 :texto "Hielo Spike"}
+    :id-insinuation {:nombre "Id Insinuation" :pagina 0 :texto "Id Insinuation"}
+    :ignite {:nombre "Ignite" :pagina 0 :texto "Ignite"}
+    :illusionist-cantrip {:nombre "Illusionist Cantrip" :pagina 0 :texto "Illusionist Cantrip"}
+    :illusory-reality {:nombre "Ilusorio Reality" :pagina 0 :texto "Ilusorio Reality"}
+    :illusory-self {:nombre "Ilusorio Self" :pagina 0 :texto "Ilusorio Self"}
+    :imaskari {:nombre "Imaskari" :pagina 0 :texto "Imaskari"}
+    :immortal-will {:nombre "Immortal Will" :pagina 0 :texto "Immortal Will"}
+    :implacable-mark {:nombre "Implacable Mark" :pagina 0 :texto "Implacable Mark"}
+    :improved-abjuration {:nombre "Mejorada Abjuration" :pagina 0 :texto "Mejorada Abjuration"}
+    :improved-combat-superiority {:nombre "Mejorada Combat Superiority" :pagina 0 :texto "Mejorada Combat Superiority"}
+    :improved-flare {:nombre "Mejorada Flare" :pagina 0 :texto "Mejorada Flare"}
+    :improved-minor-illusion {:nombre "Mejorada Minor Illusion" :pagina 0 :texto "Mejorada Minor Illusion"}
+    :improved-pact-weapon {:nombre "Arma de pacto mejorada" :pagina 0 :texto "Arma de pacto mejorada"}
+    :improved-pact-weapon-uaww {:nombre "Arma de pacto mejorada (UAWW)" :pagina 0 :texto "Arma de pacto mejorada (UAWW)"}
+    :improved-war-magic {:nombre "Mejorada War Magic" :pagina 0 :texto "Mejorada War Magic"}
+    :improvised-weapons-proficiency {:nombre "Improvised Weapons Proficiency" :pagina 0 :texto "Improvised Weapons Proficiency"}
+    :incapacitated {:nombre "Incapacitado" :pagina 0 :texto "Incapacitado"}
+    :incite-courage {:nombre "Incitar Courage" :pagina 0 :texto "Incitar Courage"}
+    :incite-fear {:nombre "Incitar Fear" :pagina 0 :texto "Incitar Fear"}
+    :incite-fury {:nombre "Incitar Fury" :pagina 0 :texto "Incitar Fury"}
+    :incite-panic {:nombre "Incitar Panic" :pagina 0 :texto "Incitar Panic"}
+    :indestructible-life {:nombre "Indestructible Life" :pagina 0 :texto "Indestructible Life"}
+    :indomitable-defense {:nombre "Defensa indomable" :pagina 0 :texto "Defensa indomable"}
+    :inertial-armor {:nombre "Inertial Armor" :pagina 0 :texto "Inertial Armor"}
+    :inescapable-destruction {:nombre "Inescapable Destruction" :pagina 0 :texto "Inescapable Destruction"}
+    :infernal-construction {:nombre "Construcción infernal" :pagina 0 :texto "Construcción infernal"}
+    :infuse-magic {:nombre "Infundir magia" :pagina 0 :texto "Infundir magia"}
+    :infuse-potions {:nombre "Infundir Potions" :pagina 0 :texto "Infundir Potions"}
+    :infuse-scrolls {:nombre "Infundir Scrolls" :pagina 0 :texto "Infundir Scrolls"}
+    :inheritance {:nombre "Inheritance" :pagina 0 :texto "Inheritance"}
+    :inheritor {:nombre "Inheritor" :pagina 0 :texto "Inheritor"}
+    :initiative-5 {:nombre "Iniciativa +5" :pagina 0 :texto "Iniciativa +5"}
+    :inquisitive {:nombre "Inquisitivo" :pagina 0 :texto "Inquisitivo"}
+    :insightful-manipulator {:nombre "Perspicaz Manipulator" :pagina 0 :texto "Perspicaz Manipulator"}
+    :inspiring-surge {:nombre "Oleada inspiradora" :pagina 0 :texto "Oleada inspiradora"}
     :defense-fighting-style {:nombre "Estilo de lucha: defensa" :pagina 0 :texto "Estilo de lucha: defensa"}
     :defensive-step {:nombre "Paso defensivo" :pagina 0 :texto "Paso defensivo"}
     :defensive-tactics {:nombre "Tácticas defensivas" :pagina 0 :texto "Tácticas defensivas"}
