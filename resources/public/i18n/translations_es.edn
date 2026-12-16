@@ -2695,6 +2695,7 @@
 
 
   :features {
+    :wonder-maker {:nombre "Creador de Maravillas" :pagina 0 :texto "Aumenta Destreza o Inteligencia en 1; duplica el bonificador de competencia con herramientas de artilugio; opciones de dispositivo adicionales para tu Rasgo de Artilugio: alarma, calculadora, elevador, cronometrador, sensor meteorológico"}
     :orcish-fury-reaction {:nombre "Furia orca (reacción)" :pagina 0 :texto "Después de usar Resistencia implacable, realiza un ataque con arma."}
     :surge-of-action {:nombre "Oleada de acción" :pagina 0 :texto "Realiza la acción Correr o haz un ataque con arma."}
     :surge-of-speed {:nombre "Oleada de velocidad" :pagina 0 :texto "Obtén velocidad de escalada igual a la velocidad de movimiento, no provoca ataques de oportunidad."}
