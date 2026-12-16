@@ -1347,6 +1347,15 @@
   }
 
   :features {
+    :barbed-hide {:nombre "Piel Espinosa" :pagina 0 :texto "Aumentas Constitución o Carisma en 1; haces protruir o retraer púas de tu piel que infligen 1d6 perforante mientras agarras."}
+    :beasts-defense {:nombre "Defensa de las Bestias" :pagina 0 :texto "Tu compañero tiene ventaja en tiradas de salvación mientras pueda verte."}
+    :corrosive-metabolism-psychic-focus {:nombre "Metabolismo Corrosivo: Foco Psíquico" :pagina 0 :texto "Resistencia al daño de ácido y veneno."}
+    :court-functionary {:nombre "Funcionario de la Corte" :pagina 0 :texto "Acceso a los entresijos de un gobierno o corte."}
+    :criminal-contact {:nombre "Contacto Criminal" :pagina 0 :texto "Tienes un contacto dentro de una red de criminales."}
+    :critter-friend {:nombre "Amigo de las Criaturas" :pagina 0 :texto "Puedes lanzar 'trato con animales', 'hablar con animales' y 'amistad animal'."}
+    :crown-of-despair-psychic-focus {:nombre "Corona de la Desesperación: Foco Psíquico" :pagina 0 :texto "Ventaja en comprobaciones de Intimidación."}
+    :crown-of-disgust-psychic-focus {:nombre "Corona del Asco: Foco Psíquico" :pagina 0 :texto "El área a tu alrededor es terreno difícil para criaturas no inmunes al miedo."}
+    :crown-of-rage-psychic-focus {:nombre "Corona de la Ira: Foco Psíquico" :pagina 0 :texto "Un enemigo a 5 pies o menos de ti tiene desventaja en ataques cuerpo a cuerpo contra cualquiera que no seas tú."}
     :by-popular-demand {:nombre "Por Demanda Popular" :pagina 0 :texto "Puedes encontrar un lugar para actuar, en el que recibirás comida y alojamiento gratis."}
     :caiphons-beacon {:nombre "Baliza de Caiphon" :pagina 0 :texto "Tienes ventaja en las tiradas de ataque contra objetivos encantados."}
     :call-to-the-wave {:nombre "Llamada a la Ola" :pagina 0 :texto "Tienes el truco 'forma del agua'; en el nivel 3 puedes lanzar crear o destruir agua como hechizo de 2.do nivel."}
