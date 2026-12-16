@@ -2695,6 +2695,134 @@
 
 
   :features {
+    :prone {:nombre "Prone" :pagina 0 :texto "Prone"}
+    :protection {:nombre "Protection" :pagina 0 :texto "Protection"}
+    :protection-domain {:nombre "Protection Domain" :pagina 0 :texto "Protection Domain"}
+    :protection-fighting-style {:nombre "Protection Fighting Style" :pagina 0 :texto "Protection Fighting Style"}
+    :protective-spirit {:nombre "Protective Spirit" :pagina 0 :texto "Protective Spirit"}
+    :protector-aasimar {:nombre "Protector Aasimar" :pagina 0 :texto "Protector Aasimar"}
+    :psionic-blast {:nombre "Psionic Blast" :pagina 0 :texto "Psionic Blast"}
+    :psionic-mastery {:nombre "Psionic Mastery" :pagina 0 :texto "Psionic Mastery"}
+    :psionic-resilience {:nombre "Psionic Resilience" :pagina 0 :texto "Psionic Resilience"}
+    :psionic-restoration {:nombre "Psionic Restoration" :pagina 0 :texto "Psionic Restoration"}
+    :psionic-restoration-psychic-focus {:nombre "Psionic Restoration: Psychic Focus" :pagina 0 :texto "Psionic Restoration: Psychic Focus"}
+    :psionic-surge {:nombre "Psionic Surge" :pagina 0 :texto "Psionic Surge"}
+    :psionic-talents {:nombre "Psionic Talents" :pagina 0 :texto "Psionic Talents"}
+    :psionic-weapon {:nombre "Psionic arma" :pagina 0 :texto "Psionic arma"}
+    :psionic-weapon-psychic-focus {:nombre "Psionic arma: Psychic Focus" :pagina 0 :texto "Psionic arma: Psychic Focus"}
+    :psychic-assault {:nombre "Psychic Assault" :pagina 0 :texto "Psychic Assault"}
+    :psychic-assault-psychic-focus {:nombre "Psychic Assault: Psychic Focus" :pagina 0 :texto "Psychic Assault: Psychic Focus"}
+    :psychic-backlash {:nombre "Psychic Backlash" :pagina 0 :texto "Psychic Backlash"}
+    :psychic-blast {:nombre "Psychic Blast" :pagina 0 :texto "Psychic Blast"}
+    :psychic-crush {:nombre "Psychic Crush" :pagina 0 :texto "Psychic Crush"}
+    :psychic-disruption {:nombre "Psychic Disruption" :pagina 0 :texto "Psychic Disruption"}
+    :psychic-disruption-psychic-focus {:nombre "Psychic Disruption: Psychic Focus" :pagina 0 :texto "Psychic Disruption: Psychic Focus"}
+    :psychic-domination {:nombre "Psychic Domination" :pagina 0 :texto "Psychic Domination"}
+    :psychic-grip {:nombre "Psychic Grip" :pagina 0 :texto "Psychic Grip"}
+    :psychic-hammer {:nombre "Psychic Hammer" :pagina 0 :texto "Psychic Hammer"}
+    :psychic-inquisition {:nombre "Psychic Inquisition" :pagina 0 :texto "Psychic Inquisition"}
+    :psychic-inquisition-psychic-focus {:nombre "Psychic Inquisition: Psychic Focus" :pagina 0 :texto "Psychic Inquisition: Psychic Focus"}
+    :psychic-parry {:nombre "Psychic Parry" :pagina 0 :texto "Psychic Parry"}
+    :psychic-phantoms {:nombre "Psychic Phantoms" :pagina 0 :texto "Psychic Phantoms"}
+    :psychic-phantoms-psychic-focus {:nombre "Psychic Phantoms: Psychic Focus" :pagina 0 :texto "Psychic Phantoms: Psychic Focus"}
+    :psychic-redoubt {:nombre "Psychic Redoubt" :pagina 0 :texto "Psychic Redoubt"}
+    :psychic-speech {:nombre "Psychic Speech" :pagina 0 :texto "Psychic Speech"}
+    :punishing-fury {:nombre "Punishing Fury" :pagina 0 :texto "Punishing Fury"}
+    :purple-dragon-knight {:nombre "Purple Dragon Knight" :pagina 0 :texto "Purple Dragon Knight"}
+    :push {:nombre "Push" :pagina 0 :texto "Push"}
+    :pushing-attack-maneuver {:nombre "Pushing Attack Maniobra" :pagina 0 :texto "Pushing Attack Maniobra"}
+    :queens-right-hand {:nombre "Queen's Right Hand" :pagina 0 :texto "Queen's Right Hand"}
+    :race {:nombre "Race" :pagina 0 :texto "Race"}
+    :radiant-beam {:nombre "Radiant Beam" :pagina 0 :texto "Radiant Beam"}
+    :radiant-sun-bolt {:nombre "Radiant Sun Bolt" :pagina 0 :texto "Radiant Sun Bolt"}
+    :rakish-audacity {:nombre "Rakish Audacity" :pagina 0 :texto "Rakish Audacity"}
+    :rally-maneuver {:nombre "Rally Maniobra" :pagina 0 :texto "Rally Maniobra"}
+    :rallying-cry {:nombre "Rallying Cry" :pagina 0 :texto "Rallying Cry"}
+    :ranger-revised {:nombre "Ranger (Revised)" :pagina 0 :texto "Ranger (Revised)"}
+    :rangers-companion {:nombre "Ranger's Companion" :pagina 0 :texto "Ranger's Companion"}
+    :ransack-mind {:nombre "Ransack Mind" :pagina 0 :texto "Ransack Mind"}
+    :rapid-step {:nombre "Rapid Step" :pagina 0 :texto "Rapid Step"}
+    :rapid-strike {:nombre "Rapid Strike" :pagina 0 :texto "Rapid Strike"}
+    :raven-queens-blessing {:nombre "Raven Queen's Blessing" :pagina 0 :texto "Raven Queen's Blessing"}
+    :ravens-shield {:nombre "Raven's escudo" :pagina 0 :texto "Raven's escudo"}
+    :razorclaw {:nombre "Razorclaw" :pagina 0 :texto "Razorclaw"}
+    :reach-to-the-blaze {:nombre "Reach to del Blaze" :pagina 0 :texto "Reach to del Blaze"}
+    :read-moods {:nombre "Read Moods" :pagina 0 :texto "Read Moods"}
+    :reaper {:nombre "Reaper" :pagina 0 :texto "Reaper"}
+    :reckless-abandon {:nombre "Reckless Abandon" :pagina 0 :texto "Reckless Abandon"}
+    :red {:nombre "Red" :pagina 0 :texto "Red"}
+    :relentless-hex {:nombre "Relentless Hex" :pagina 0 :texto "Relentless Hex"}
+    :relentless-hex-uaww {:nombre "Relentless Hex (UAWW)" :pagina 0 :texto "Relentless Hex (UAWW)"}
+    :relentless-slayer {:nombre "Relentless Slayer" :pagina 0 :texto "Relentless Slayer"}
+    :remarkable-athlete {:nombre "Remarkable Athlete" :pagina 0 :texto "Remarkable Athlete"}
+    :repelling-blast {:nombre "Repelling Blast" :pagina 0 :texto "Repelling Blast"}
+    :researcher {:nombre "Researcher" :pagina 0 :texto "Researcher"}
+    :respect-of-the-stout-folk {:nombre "Respect de del Stout Folk" :pagina 0 :texto "Respect de del Stout Folk"}
+    :restore-health {:nombre "Restore Health" :pagina 0 :texto "Restore Health"}
+    :restore-life {:nombre "Restore Life" :pagina 0 :texto "Restore Life"}
+    :restore-vigor {:nombre "Restore Vigor" :pagina 0 :texto "Restore Vigor"}
+    :restrained {:nombre "Restrained" :pagina 0 :texto "Restrained"}
+    :retainers {:nombre "Retainers" :pagina 0 :texto "Retainers"}
+    :ride-the-wind {:nombre "Ride del Wind" :pagina 0 :texto "Ride del Wind"}
+    :riposte-maneuver {:nombre "Riposte Maniobra" :pagina 0 :texto "Riposte Maniobra"}
+    :ritual-spells {:nombre "Ritual Spells" :pagina 0 :texto "Ritual Spells"}
+    :river-of-hungry-flame {:nombre "River de Hungry Flame" :pagina 0 :texto "River de Hungry Flame"}
+    :rolling-flame {:nombre "Rolling Flame" :pagina 0 :texto "Rolling Flame"}
+    :rush-of-the-gale-spirits {:nombre "Rush de del Gale Spirits" :pagina 0 :texto "Rush de del Gale Spirits"}
+    :rustic-hospitality {:nombre "Rustic Hospitality" :pagina 0 :texto "Rustic Hospitality"}
+    :safe-haven {:nombre "Safe Haven" :pagina 0 :texto "Safe Haven"}
+    :saint-of-the-forge {:nombre "Saint de del Forge" :pagina 0 :texto "Saint de del Forge"}
+    :samurai {:nombre "Samurai" :pagina 0 :texto "Samurai"}
+    :save-proficiency {:nombre "Save Proficiency" :pagina 0 :texto "Save Proficiency"}
+    :scornful-rebuke {:nombre "Scornful Rebuke" :pagina 0 :texto "Scornful Rebuke"}
+    :scourge-aasimar {:nombre "Scourge Aasimar" :pagina 0 :texto "Scourge Aasimar"}
+    :sculpt-spells {:nombre "Sculpt Spells" :pagina 0 :texto "Sculpt Spells"}
+    :sculptor-of-flesh {:nombre "Sculptor de Flesh" :pagina 0 :texto "Sculptor de Flesh"}
+    :sea-sorcery {:nombre "Sea Sorcery" :pagina 0 :texto "Sea Sorcery"}
+    :sea-twins-gift {:nombre "Sea Twin's Gift" :pagina 0 :texto "Sea Twin's Gift"}
+    :searing-arc-strike {:nombre "Searing Arc Strike" :pagina 0 :texto "Searing Arc Strike"}
+    :searing-sunburst {:nombre "Searing Sunburst" :pagina 0 :texto "Searing Sunburst"}
+    :searing-vengeance {:nombre "Searing Vengeance" :pagina 0 :texto "Searing Vengeance"}
+    :second-chance-feat {:nombre "Second Chance Dote" :pagina 0 :texto "Second Chance Dote"}
+    :second-story-work {:nombre "Second-Story Work" :pagina 0 :texto "Second-Story Work"}
+    :seekers-speech {:nombre "Seeker's Speech" :pagina 0 :texto "Seeker's Speech"}
+    :seeking-missile {:nombre "Seeking Missile" :pagina 0 :texto "Seeking Missile"}
+    :sentinal {:nombre "Sentinal" :pagina 0 :texto "Sentinal"}
+    :sentinel-at-deaths-door {:nombre "Sentinel at Death's Door" :pagina 0 :texto "Sentinel at Death's Door"}
+    :sentinel-raven {:nombre "Sentinel Raven" :pagina 0 :texto "Sentinel Raven"}
+    :shaaran {:nombre "Shaaran" :pagina 0 :texto "Shaaran"}
+    :shadow-arts {:nombre "Shadow Arts" :pagina 0 :texto "Shadow Arts"}
+    :shadow-beasts {:nombre "Shadow Beasts" :pagina 0 :texto "Shadow Beasts"}
+    :shadow-hound {:nombre "Shadow Hound" :pagina 0 :texto "Shadow Hound"}
+    :shadow-lore {:nombre "Shadow Lore" :pagina 0 :texto "Shadow Lore"}
+    :shadow-step {:nombre "Shadow Step" :pagina 0 :texto "Shadow Step"}
+    :shape-of-the-flowing-river {:nombre "Shape de del Flowing River" :pagina 0 :texto "Shape de del Flowing River"}
+    :sharpen-the-blade {:nombre "Sharpen del Blade" :pagina 0 :texto "Sharpen del Blade"}
+    :shield-master-shove {:nombre "escudo Master: Shove" :pagina 0 :texto "escudo Master: Shove"}
+    :shield-of-the-faithful {:nombre "escudo de del Faithful" :pagina 0 :texto "escudo de del Faithful"}
+    :shifter {:nombre "Shifter" :pagina 0 :texto "Shifter"}
+    :shifting {:nombre "Shifting" :pagina 0 :texto "Shifting"}
+    :shifting-form {:nombre "Shifting Form" :pagina 0 :texto "Shifting Form"}
+    :ships-passage {:nombre "Ship's Passage" :pagina 0 :texto "Ship's Passage"}
+    :shortbow-quiver-20-arrows {:nombre "Shortbow, Quiver, 20 Arrows" :pagina 0 :texto "Shortbow, Quiver, 20 Arrows"}
+    :shroud-of-shadow {:nombre "Shroud de Shadow" :pagina 0 :texto "Shroud de Shadow"}
+    :shroud-of-ulban {:nombre "Shroud de Ulban" :pagina 0 :texto "Shroud de Ulban"}
+    :sign-of-ill-omen {:nombre "Sign de Ill Omen" :pagina 0 :texto "Sign de Ill Omen"}
+    :signature-spells {:nombre "Signature Spells" :pagina 0 :texto "Signature Spells"}
+    :silver {:nombre "Silver" :pagina 0 :texto "Silver"}
+    :simple {:nombre "Simple" :pagina 0 :texto "Simple"}
+    :simple-melee-weapon {:nombre "Simple Arma cuerpo a cuerpo" :pagina 0 :texto "Simple Arma cuerpo a cuerpo"}
+    :simple-weapon {:nombre "Simple arma" :pagina 0 :texto "Simple arma"}
+    :skill {:nombre "Skill" :pagina 0 :texto "Skill"}
+    :skill-expertise {:nombre "Skill Expertise" :pagina 0 :texto "Skill Expertise"}
+    :skill-expertise-double-proficiency {:nombre "Skill Expertise (Double Proficiency)" :pagina 0 :texto "Skill Expertise (Double Proficiency)"}
+    :skill-or-language-proficiency {:nombre "Skill o Competencia lingüística" :pagina 0 :texto "Skill o Competencia lingüística"}
+    :skill-proficiency {:nombre "Skill Proficiency" :pagina 0 :texto "Skill Proficiency"}
+    :skill-proficiency-or-expertise {:nombre "Skill Proficiency o Expertise" :pagina 0 :texto "Skill Proficiency o Expertise"}
+    :slayers-counter {:nombre "Slayer's Counter" :pagina 0 :texto "Slayer's Counter"}
+    :slayers-eye {:nombre "Slayer's Eye" :pagina 0 :texto "Slayer's Eye"}
+    :smoke-stick {:nombre "Smoke Stick" :pagina 0 :texto "Smoke Stick"}
+    :snap-shot {:nombre "Snap Shot" :pagina 0 :texto "Snap Shot"}
     :eldritch-invocation-eyes-of-the-rune-keeper {:nombre "Eldritch Invocation: Eyes de del Rune Keeper" :pagina 0 :texto "Eldritch Invocation: Eyes de del Rune Keeper"}
     :eldritch-invocation-mire-the-mind {:nombre "Eldritch Invocation: Mire del Mind" :pagina 0 :texto "Eldritch Invocation: Mire del Mind"}
     :eldritch-invocation-one-with-shadows {:nombre "Eldritch Invocation: One con Shadows" :pagina 0 :texto "Eldritch Invocation: One con Shadows"}
