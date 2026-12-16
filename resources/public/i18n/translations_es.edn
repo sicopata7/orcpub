@@ -2695,6 +2695,166 @@
 
 
   :features {
+    :adaptive-body {:nombre "Cuerpo Adaptable" :pagina 0 :texto "Cuerpo Adaptable"}
+    :additional-ritual-spells {:nombre "Hechizos Rituales Adicionales" :pagina 0 :texto "Hechizos Rituales Adicionales"}
+    :additional-weapon {:nombre "Arma Adicional" :pagina 0 :texto "Arma Adicional"}
+    :additional-weapons {:nombre "Armas Adicionales" :pagina 0 :texto "Armas Adicionales"}
+    :aggressive {:nombre "Agresivo" :pagina 0 :texto "Agresivo"}
+    :agonizing-blast {:nombre "Explosión Agonizante" :pagina 0 :texto "Explosión Agonizante"}
+    :alchemical-acid {:nombre "Ácido Alquímico" :pagina 0 :texto "Ácido Alquímico"}
+    :alchemical-casting {:nombre "Lanzamiento Alquímico" :pagina 0 :texto "Lanzamiento Alquímico"}
+    :alchemical-fire {:nombre "Fuego Alquímico" :pagina 0 :texto "Fuego Alquímico"}
+    :alchemical-formulas {:nombre "Fórmulas Alquímicas" :pagina 0 :texto "Fórmulas Alquímicas"}
+    :alchemist {:nombre "Alquimista" :pagina 0 :texto "Alquimista"}
+    :alchemist-feat {:nombre "Dote de Alquimista" :pagina 0 :texto "Dote de Alquimista"}
+    :alignment {:nombre "Alineamiento" :pagina 0 :texto "Alineamiento"}
+    :all-around-sight {:nombre "Visión Periférica" :pagina 0 :texto "Visión Periférica"}
+    :among-the-dead {:nombre "Entre los Muertos" :pagina 0 :texto "Entre los Muertos"}
+    :animal-companion {:nombre "Compañero Animal" :pagina 0 :texto "Compañero Animal"}
+    :animate-air {:nombre "Animar Aire" :pagina 0 :texto "Animar Aire"}
+    :animate-earth {:nombre "Animar Tierra" :pagina 0 :texto "Animar Tierra"}
+    :animate-fire {:nombre "Animar Fuego" :pagina 0 :texto "Animar Fuego"}
+    :animate-water {:nombre "Animar Agua" :pagina 0 :texto "Animar Agua"}
+    :animate-weapon {:nombre "Animar Arma" :pagina 0 :texto "Animar Arma"}
+    :any-martial-weapon {:nombre "Cualquier Arma Marcial" :pagina 0 :texto "Cualquier Arma Marcial"}
+    :any-simple-weapon {:nombre "Cualquier Arma Simple" :pagina 0 :texto "Cualquier Arma Simple"}
+    :arcana-domain {:nombre "Dominio Arcano" :pagina 0 :texto "Dominio Arcano"}
+    :arcane-archer {:nombre "Arquero Arcano" :pagina 0 :texto "Arquero Arcano"}
+    :arcane-recovery {:nombre "Recuperación Arcana" :pagina 0 :texto "Recuperación Arcana"}
+    :arcane-shot-banishing-arrow {:nombre "Disparo Arcano: Flecha Desterradora" :pagina 0 :texto "Disparo Arcano: Flecha Desterradora"}
+    :arcane-shot-brute-bane-arrow {:nombre "Disparo Arcano: Flecha Antibruto" :pagina 0 :texto "Disparo Arcano: Flecha Antibruto"}
+    :arcane-shot-bursting-arrow {:nombre "Disparo Arcano: Flecha Explosiva" :pagina 0 :texto "Disparo Arcano: Flecha Explosiva"}
+    :arcane-shot-grasping-arrow {:nombre "Disparo Arcano: Flecha Agarre" :pagina 0 :texto "Disparo Arcano: Flecha Agarre"}
+    :arcane-shot-mind-scrambling-arrow {:nombre "Disparo Arcano: Flecha Confusa" :pagina 0 :texto "Disparo Arcano: Flecha Confusa"}
+    :arcane-shot-piercing-arrow {:nombre "Disparo Arcano: Flecha Perforante" :pagina 0 :texto "Disparo Arcano: Flecha Perforante"}
+    :arcane-shot-seeking-arrow {:nombre "Disparo Arcano: Flecha Buscadora" :pagina 0 :texto "Disparo Arcano: Flecha Buscadora"}
+    :arcane-shot-shadow-arrow {:nombre "Disparo Arcano: Flecha Sombría" :pagina 0 :texto "Disparo Arcano: Flecha Sombría"}
+    :arcane-trickster {:nombre "Truhán Arcano" :pagina 0 :texto "Truhán Arcano"}
+    :arcane-ward {:nombre "Guardia Arcana" :pagina 0 :texto "Guardia Arcana"}
+    :archery {:nombre "Arquería" :pagina 0 :texto "Arquería"}
+    :arctic {:nombre "Ártico" :pagina 0 :texto "Ártico"}
+    :arkaiun {:nombre "Arkaiun" :pagina 0 :texto "Arkaiun"}
+    :armor {:nombre "Armadura" :pagina 0 :texto "Armadura"}
+    :armor-of-hexes {:nombre "Armadura de Maleficios" :pagina 0 :texto "Armadura de Maleficios"}
+    :armor-proficiency {:nombre "Competencia con Armadura" :pagina 0 :texto "Competencia con Armadura"}
+    :armored-form {:nombre "Forma Acorazada" :pagina 0 :texto "Forma Acorazada"}
+    :artificer {:nombre "Artesano" :pagina 0 :texto "Artesano"}
+    :artisans-tool {:nombre "Herramientas de Artesano" :pagina 0 :texto "Herramientas de Artesano"}
+    :ascendant-step {:nombre "Paso Ascendente" :pagina 0 :texto "Paso Ascendente"}
+    :attack-cantrip {:nombre "Truco de Ataque" :pagina 0 :texto "Truco de Ataque"}
+    :attack-cantrip-class {:nombre "Clase de Truco de Ataque" :pagina 0 :texto "Clase de Truco de Ataque"}
+    :augmented-weapon {:nombre "Arma Aumentada" :pagina 0 :texto "Arma Aumentada"}
+    :aura-of-bloodletting {:nombre "Aura de Sangrado" :pagina 0 :texto "Aura de Sangrado"}
+    :aura-of-conquest {:nombre "Aura de Conquista" :pagina 0 :texto "Aura de Conquista"}
+    :aura-of-courage {:nombre "Aura de Valor" :pagina 0 :texto "Aura de Valor"}
+    :aura-of-devotion {:nombre "Aura de Devoción" :pagina 0 :texto "Aura de Devoción"}
+    :aura-of-hate {:nombre "Aura de Odio" :pagina 0 :texto "Aura de Odio"}
+    :aura-of-jubilation {:nombre "Aura de Júbilo" :pagina 0 :texto "Aura de Júbilo"}
+    :aura-of-victory {:nombre "Aura de Victoria" :pagina 0 :texto "Aura de Victoria"}
+    :aura-sight {:nombre "Visión de Aura" :pagina 0 :texto "Visión de Aura"}
+    :avatar-of-healing {:nombre "Avatar de Curación" :pagina 0 :texto "Avatar de Curación"}
+    :average {:nombre "Promedio" :pagina 0 :texto "Promedio"}
+    :background {:nombre "Trasfondo" :pagina 0 :texto "Trasfondo"}
+    :bad-reputation {:nombre "Mala Reputación" :pagina 0 :texto "Mala Reputación"}
+    :baleful-transposition {:nombre "Transposición Malévola" :pagina 0 :texto "Transposición Malévola"}
+    :bard-magical-secrets {:nombre "Secretos Mágicos del Bardo" :pagina 0 :texto "Secretos Mágicos del Bardo"}
+    :base-ability-scores {:nombre "Puntuaciones de Característica Base" :pagina 0 :texto "Puntuaciones de Característica Base"}
+    :beacon-of-recovery {:nombre "Faro de Recuperación" :pagina 0 :texto "Faro de Recuperación"}
+    :bear {:nombre "Oso" :pagina 0 :texto "Oso"}
+    :beast-conclave {:nombre "Cónclave de la Bestia" :pagina 0 :texto "Cónclave de la Bestia"}
+    :beasthide {:nombre "Piel Bestial" :pagina 0 :texto "Piel Bestial"}
+    :bedine {:nombre "Bedine" :pagina 0 :texto "Bedine"}
+    :beguiling-defenses {:nombre "Defensas Embelesadas" :pagina 0 :texto "Defensas Embelesadas"}
+    :bestial-form {:nombre "Forma Bestial" :pagina 0 :texto "Forma Bestial"}
+    :bewitching-whispers {:nombre "Susurros Embelesadores" :pagina 0 :texto "Susurros Embelesadores"}
+    :bite {:nombre "Mordisco" :pagina 0 :texto "Mordisco"}
+    :black {:nombre "Negro" :pagina 0 :texto "Negro"}
+    :blade-mastery {:nombre "Maestría con la Espada" :pagina 0 :texto "Maestría con la Espada"}
+    :bladesinger {:nombre "Cantahojas" :pagina 0 :texto "Cantahojas"}
+    :bladesong {:nombre "Canto de Hojas" :pagina 0 :texto "Canto de Hojas"}
+    :blast-wave {:nombre "Onda Explosiva" :pagina 0 :texto "Onda Explosiva"}
+    :blessings-of-the-forge {:nombre "Bendiciones de la Forja" :pagina 0 :texto "Bendiciones de la Forja"}
+    :blind-spot {:nombre "Punto Ciego" :pagina 0 :texto "Punto Ciego"}
+    :blinded {:nombre "Cegado" :pagina 0 :texto "Cegado"}
+    :blue {:nombre "Azul" :pagina 0 :texto "Azul"}
+    :bonus-proficiencies {:nombre "Competencias Adicionales" :pagina 0 :texto "Competencias Adicionales"}
+    :book-of-ancient-secrets {:nombre "Libro de Secretos Ancestrales" :pagina 0 :texto "Libro de Secretos Ancestrales"}
+    :book-of-ancient-secrets-rituals {:nombre "Libro de Secretos Ancestrales: Rituales" :pagina 0 :texto "Libro de Secretos Ancestrales: Rituales"}
+    :born-to-the-saddle {:nombre "Nacido para la Montura" :pagina 0 :texto "Nacido para la Montura"}
+    :brass {:nombre "Latón" :pagina 0 :texto "Latón"}
+    :breath-of-the-black-dragon {:nombre "Aliento del Dragón Negro" :pagina 0 :texto "Aliento del Dragón Negro"}
+    :breath-of-the-green-dragon {:nombre "Aliento del Dragón Verde" :pagina 0 :texto "Aliento del Dragón Verde"}
+    :breath-of-winter {:nombre "Aliento de Invierno" :pagina 0 :texto "Aliento de Invierno"}
+    :broken-will {:nombre "Voluntad Quebrantada" :pagina 0 :texto "Voluntad Quebrantada"}
+    :bronze {:nombre "Bronce" :pagina 0 :texto "Bronce"}
+    :brute-force {:nombre "Fuerza Bruta" :pagina 0 :texto "Fuerza Bruta"}
+    :burglar {:nombre "Ladrón" :pagina 0 :texto "Ladrón"}
+    :burglar-feat {:nombre "Dote de Ladrón" :pagina 0 :texto "Dote de Ladrón"}
+    :burning-hex {:nombre "Maleficio Ardiente" :pagina 0 :texto "Maleficio Ardiente"}
+    :call-to-inaction {:nombre "Llamada a la Inacción" :pagina 0 :texto "Llamada a la Inacción"}
+    :cantrip {:nombre "Truco" :pagina 0 :texto "Truco"}
+    :careful-eyes {:nombre "Ojos Cuidadosos" :pagina 0 :texto "Ojos Cuidadosos"}
+    :careful-spell {:nombre "Hechizo Cuidadoso" :pagina 0 :texto "Hechizo Cuidadoso"}
+    :cats-claws {:nombre "Garras de Gato" :pagina 0 :texto "Garras de Gato"}
+    :cavalier {:nombre "Jinete" :pagina 0 :texto "Jinete"}
+    :celerity {:nombre "Celeridad" :pagina 0 :texto "Celeridad"}
+    :celestial-radiance {:nombre "Radiosidad Celestial" :pagina 0 :texto "Radiosidad Celestial"}
+    :center-of-attention {:nombre "Centro de Atención" :pagina 0 :texto "Centro de Atención"}
+    :chains-of-carceri {:nombre "Cadenas de Carceri" :pagina 0 :texto "Cadenas de Carceri"}
+    :chameleon {:nombre "Camaleón" :pagina 0 :texto "Camaleón"}
+    :changeling {:nombre "Cambiante" :pagina 0 :texto "Cambiante"}
+    :channel-divinity-radiant-defense {:nombre "Divinidad Canalizada: Defensa Radiante" :pagina 0 :texto "Divinidad Canalizada: Defensa Radiante"}
+    :charge {:nombre "Carga" :pagina 0 :texto "Carga"}
+    :charisma {:nombre "Carisma" :pagina 0 :texto "Carisma"}
+    :charmed {:nombre "Encantado" :pagina 0 :texto "Encantado"}
+    :charming-presence {:nombre "Presencia Encantadora" :pagina 0 :texto "Presencia Encantadora"}
+    :chilling-hex {:nombre "Maleficio Helado" :pagina 0 :texto "Maleficio Helado"}
+    :circle-of-mortality {:nombre "Círculo de Mortalidad" :pagina 0 :texto "Círculo de Mortalidad"}
+    :circle-of-the-shepherd {:nombre "Círculo del Pastor" :pagina 0 :texto "Círculo del Pastor"}
+    :city-watch {:nombre "Guardia Urbana" :pagina 0 :texto "Guardia Urbana"}
+    :clan-crafter {:nombre "Artesano del Clan" :pagina 0 :texto "Artesano del Clan"}
+    :class {:nombre "Clase" :pagina 0 :texto "Clase"}
+    :clench-of-the-north-wind {:nombre "Puño del Viento del Norte" :pagina 0 :texto "Puño del Viento del Norte"}
+    :cliffwalk {:nombre "Caminante de Acantilados" :pagina 0 :texto "Caminante de Acantilados"}
+    :cloak-of-air {:nombre "Capa de Aire" :pagina 0 :texto "Capa de Aire"}
+    :cloak-of-baalzebul {:nombre "Capa de Baalzebul" :pagina 0 :texto "Capa de Baalzebul"}
+    :cloak-of-flies {:nombre "Capa de Moscas" :pagina 0 :texto "Capa de Moscas"}
+    :cloistered-scholar {:nombre "Erudito Enclaustrado" :pagina 0 :texto "Erudito Enclaustrado"}
+    :close-quarters-shooting {:nombre "Disparo a Quemarropa" :pagina 0 :texto "Disparo a Quemarropa"}
+    :clothes-appropriate-to-your-duties {:nombre "Ropa Adecuada a tus Deberes" :pagina 0 :texto "Ropa Adecuada a tus Deberes"}
+    :cloud-steps {:nombre "Pasos de Nube" :pagina 0 :texto "Pasos de Nube"}
+    :coast {:nombre "Costa" :pagina 0 :texto "Costa"}
+    :college-of-glamour {:nombre "Colegio de Glamour" :pagina 0 :texto "Colegio de Glamour"}
+    :college-of-swords {:nombre "Colegio de Espadas" :pagina 0 :texto "Colegio de Espadas"}
+    :college-of-whispers {:nombre "Colegio de Susurros" :pagina 0 :texto "Colegio de Susurros"}
+    :colossus-slayer {:nombre "Asesino de Colosos" :pagina 0 :texto "Asesino de Colosos"}
+    :combat-superiority {:nombre "Superioridad en Combate" :pagina 0 :texto "Superioridad en Combate"}
+    :combustion {:nombre "Combustión" :pagina 0 :texto "Combustión"}
+    :command-to-strike {:nombre "Orden de Atacar" :pagina 0 :texto "Orden de Atacar"}
+    :command-undead {:nombre "Comandar Muertos Vivientes" :pagina 0 :texto "Comandar Muertos Vivientes"}
+    :commanders-sight {:nombre "Vista del Comandante" :pagina 0 :texto "Vista del Comandante"}
+    :conforting-aura {:nombre "Aura Reconfortante" :pagina 0 :texto "Aura Reconfortante"}
+    :constitution {:nombre "Constitución" :pagina 0 :texto "Constitución"}
+    :consumptive-power {:nombre "Poder Consuntivo" :pagina 0 :texto "Poder Consuntivo"}
+    :coordinated-movement {:nombre "Movimiento Coordinado" :pagina 0 :texto "Movimiento Coordinado"}
+    :copper {:nombre "Cobre" :pagina 0 :texto "Cobre"}
+    :corrosive-metabolism {:nombre "Metabolismo Corrosivo" :pagina 0 :texto "Metabolismo Corrosivo"}
+    :corrosive-touch {:nombre "Tacto Corrosivo" :pagina 0 :texto "Tacto Corrosivo"}
+    :courtier {:nombre "Cortesano" :pagina 0 :texto "Cortesano"}
+    :crown-of-despair {:nombre "Corona de la Desesperación" :pagina 0 :texto "Corona de la Desesperación"}
+    :crown-of-disgust {:nombre "Corona del Asco" :pagina 0 :texto "Corona del Asco"}
+    :crown-of-rage {:nombre "Corona de la Ira" :pagina 0 :texto "Corona de la Ira"}
+    :crowned-in-sorrow {:nombre "Coronado en el Dolor" :pagina 0 :texto "Coronado en el Dolor"}
+    :curse-of-strahd {:nombre "Maldición de Strahd" :pagina 0 :texto "Maldición de Strahd"}
+    :curse-of-the-sea {:nombre "Maldición del Mar" :pagina 0 :texto "Maldición del Mar"}
+    :custom {:nombre "Personalizado" :pagina 0 :texto "Personalizado"}
+    :dark-delerium {:nombre "Delirio Oscuro" :pagina 0 :texto "Delirio Oscuro"}
+    :daze {:nombre "Aturdimiento" :pagina 0 :texto "Aturdimiento"}
+    :deafened {:nombre "Ensordecido" :pagina 0 :texto "Ensordecido"}
+    :death-domain {:nombre "Dominio de la Muerte" :pagina 0 :texto "Dominio de la Muerte"}
+    :deep-stalker-conclave {:nombre "Cónclave del Acechante Profundo" :pagina 0 :texto "Cónclave del Acechante Profundo"}
+    :defenders-blade {:nombre "Hoja del Defensor" :pagina 0 :texto "Hoja del Defensor"}
+    :defense {:nombre "Defensa" :pagina 0 :texto "Defensa"}
 
     :cunning-flourish {:nombre "Floreo Astuto" :pagina 0 :texto "Atacas dos veces cuando usas Floreo de Hoja."}
 
