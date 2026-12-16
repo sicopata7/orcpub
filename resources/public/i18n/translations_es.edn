@@ -2695,6 +2695,120 @@
 
 
   :features {
+    :instinctive-charm {:nombre "Encanto instintivo" :pagina 0 :texto "Encanto instintivo"}
+    :intellect-fortress {:nombre "Fortaleza intelectual" :pagina 0 :texto "Fortaleza intelectual"}
+    :intellect-fortress-psychic-focus {:nombre "Fortaleza intelectual: Psychic Focus" :pagina 0 :texto "Fortaleza intelectual: Psychic Focus"}
+    :intelligence {:nombre "Inteligencia" :pagina 0 :texto "Inteligencia"}
+    :intoxicated-frenzy {:nombre "Frenesí intoxicado" :pagina 0 :texto "Frenesí intoxicado"}
+    :investigator {:nombre "Investigador" :pagina 0 :texto "Investigador"}
+    :invincible-conqueror {:nombre "Conquistador invencible" :pagina 0 :texto "Conquistador invencible"}
+    :invisible {:nombre "Invisible" :pagina 0 :texto "Invisible"}
+    :invoke-awe {:nombre "Invocar asombro" :pagina 0 :texto "Invocar asombro"}
+    :iron-durability {:nombre "Durabilidad de hierro" :pagina 0 :texto "Durabilidad de hierro"}
+    :iron-durability-psychic-focus {:nombre "Durabilidad de hierro: Psychic Focus" :pagina 0 :texto "Durabilidad de hierro: Psychic Focus"}
+    :iron-hide {:nombre "Piel de hierro" :pagina 0 :texto "Piel de hierro"}
+    :iron-resistance {:nombre "Resistencia al hierro" :pagina 0 :texto "Resistencia al hierro"}
+    :item-lore {:nombre "Lore de objetos" :pagina 0 :texto "Lore de objetos"}
+    :keeper-of-souls {:nombre "Guardián de almas" :pagina 0 :texto "Guardián de almas"}
+    :kenku {:nombre "Kenku" :pagina 0 :texto "Kenku"}
+    :kensei-weapons {:nombre "Armas kensei" :pagina 0 :texto "Armas kensei"}
+    :kept-in-style {:nombre "Mantenido con estilo" :pagina 0 :texto "Mantenido con estilo"}
+    :kiss-of-mephistopheles {:nombre "Beso de Mefistófeles" :pagina 0 :texto "Beso de Mefistófeles"}
+    :kiss-of-mephistopheles-uaww {:nombre "Beso de Mefistófeles (UAWW)" :pagina 0 :texto "Beso de Mefistófeles (UAWW)"}
+    :knight-of-the-order {:nombre "Caballero de la Orden" :pagina 0 :texto "Caballero de la Orden"}
+    :knightly-regard {:nombre "Consideración caballeresca" :pagina 0 :texto "Consideración caballeresca"}
+    :knock-back {:nombre "Derribo" :pagina 0 :texto "Derribo"}
+    :land-type {:nombre "Tipo de terreno" :pagina 0 :texto "Tipo de terreno"}
+    :language {:nombre "Idioma" :pagina 0 :texto "Idioma"}
+    :language-proficiency {:nombre "Competencia lingüística" :pagina 0 :texto "Competencia lingüística"}
+    :languages {:nombre "Idiomas" :pagina 0 :texto "Idiomas"}
+    :leather-armor-longbow-20-arrows {:nombre "Armadura de cuero, arco largo, 20 flechas" :pagina 0 :texto "Armadura de cuero, arco largo, 20 flechas"}
+    :lethal-strike {:nombre "Golpe letal" :pagina 0 :texto "Golpe letal"}
+    :level-1-ritual-spells {:nombre "Hechizos rituales de nivel 1" :pagina 0 :texto "Hechizos rituales de nivel 1"}
+    :level-1-spell {:nombre "Hechizo de nivel 1" :pagina 0 :texto "Hechizo de nivel 1"}
+    :library-access {:nombre "Acceso a biblioteca" :pagina 0 :texto "Acceso a biblioteca"}
+    :lifedrinker {:nombre "Bebedor de vida" :pagina 0 :texto "Bebedor de vida"}
+    :light-crossbow {:nombre "Ballesta ligera" :pagina 0 :texto "Ballesta ligera"}
+    :light-crossbow-20-bolts {:nombre "Ballesta ligera y 20 dardos" :pagina 0 :texto "Ballesta ligera y 20 dardos"}
+    :light-crossbow-and-20-bolts {:nombre "Ballesta ligera y 20 dardos" :pagina 0 :texto "Ballesta ligera y 20 dardos"}
+    :light-step {:nombre "Paso ligero" :pagina 0 :texto "Paso ligero"}
+    :lightning-leap {:nombre "Salto relámpago" :pagina 0 :texto "Salto relámpago"}
+    :living-construct {:nombre "Constructo viviente" :pagina 0 :texto "Constructo viviente"}
+    :longstride {:nombre "Zancada larga" :pagina 0 :texto "Zancada larga"}
+    :longtooth {:nombre "Diente largo" :pagina 0 :texto "Diente largo"}
+    :lore-master {:nombre "Maestro del saber" :pagina 0 :texto "Maestro del saber"}
+    :lore-mastery {:nombre "Maestría del saber" :pagina 0 :texto "Maestría del saber"}
+    :mace-of-dispater {:nombre "Maza de Dispater" :pagina 0 :texto "Maza de Dispater"}
+    :maddening-hex {:nombre "Maleficio enloquecedor" :pagina 0 :texto "Maleficio enloquecedor"}
+    :magic-arrow {:nombre "Flecha mágica" :pagina 0 :texto "Flecha mágica"}
+    :magic-item-analysis {:nombre "Análisis de objeto mágico" :pagina 0 :texto "Análisis de objeto mágico"}
+    :malleable-illusions {:nombre "Ilusiones maleables" :pagina 0 :texto "Ilusiones maleables"}
+    :mantle-of-awe {:nombre "Manto de asombro" :pagina 0 :texto "Manto de asombro"}
+    :mantle-of-awe-psychic-focus {:nombre "Manto de asombro: Psychic Focus" :pagina 0 :texto "Manto de asombro: Psychic Focus"}
+    :mantle-of-command {:nombre "Manto de mando" :pagina 0 :texto "Manto de mando"}
+    :mantle-of-command-psychic-focus {:nombre "Manto de mando: Psychic Focus" :pagina 0 :texto "Manto de mando: Psychic Focus"}
+    :mantle-of-courage {:nombre "Manto de valor" :pagina 0 :texto "Manto de valor"}
+    :mantle-of-courage-psychic-focus {:nombre "Manto de valor: Psychic Focus" :pagina 0 :texto "Manto de valor: Psychic Focus"}
+    :mantle-of-fear {:nombre "Manto de miedo" :pagina 0 :texto "Manto de miedo"}
+    :mantle-of-fear-psychic-focus {:nombre "Manto de miedo: Psychic Focus" :pagina 0 :texto "Manto de miedo: Psychic Focus"}
+    :mantle-of-flame {:nombre "Manto de llama" :pagina 0 :texto "Manto de llama"}
+    :mantle-of-fury {:nombre "Manto de furia" :pagina 0 :texto "Manto de furia"}
+    :mantle-of-fury-psychic-focus {:nombre "Manto de furia: Psychic Focus" :pagina 0 :texto "Manto de furia: Psychic Focus"}
+    :mantle-of-inspiration {:nombre "Manto de inspiración" :pagina 0 :texto "Manto de inspiración"}
+    :mantle-of-joy {:nombre "Manto de alegría" :pagina 0 :texto "Manto de alegría"}
+    :mantle-of-magesty {:nombre "Manto de majestad" :pagina 0 :texto "Manto de majestad"}
+    :mantle-of-whispers {:nombre "Manto de susurros" :pagina 0 :texto "Manto de susurros"}
+    :mariner {:nombre "Marinero" :pagina 0 :texto "Marinero"}
+    :mariner-fighting-style {:nombre "Estilo de lucha de marinero" :pagina 0 :texto "Estilo de lucha de marinero"}
+    :martial {:nombre "Marcial" :pagina 0 :texto "Marcial"}
+    :martial-maneuvers {:nombre "Maniobras marciales" :pagina 0 :texto "Maniobras marciales"}
+    :martial-weapon {:nombre "Arma marcial" :pagina 0 :texto "Arma marcial"}
+    :martial-weapon-1 {:nombre "Arma marcial 1" :pagina 0 :texto "Arma marcial 1"}
+    :martial-weapon-2 {:nombre "Arma marcial 2" :pagina 0 :texto "Arma marcial 2"}
+    :martial-weapon-and-shield {:nombre "Arma marcial y escudo" :pagina 0 :texto "Arma marcial y escudo"}
+    :martial-weapon-proficiencies {:nombre "Competencias con armas marciales" :pagina 0 :texto "Competencias con armas marciales"}
+    :martial-weapons {:nombre "Armas marciales" :pagina 0 :texto "Armas marciales"}
+    :mask-of-the-wild {:nombre "Máscara de la naturaleza" :pagina 0 :texto "Máscara de la naturaleza"}
+    :master-artificer {:nombre "Maestro artificiero" :pagina 0 :texto "Maestro artificiero"}
+    :master-duelist {:nombre "Maestro duelista" :pagina 0 :texto "Maestro duelista"}
+    :master-of-disguise {:nombre "Maestro del disfraz" :pagina 0 :texto "Maestro del disfraz"}
+    :master-of-disguise-feat {:nombre "Dote Maestro del disfraz" :pagina 0 :texto "Dote Maestro del disfraz"}
+    :master-of-hexes {:nombre "Maestro de maleficios" :pagina 0 :texto "Maestro de maleficios"}
+    :master-of-intrigue {:nombre "Maestro de intrigas" :pagina 0 :texto "Maestro de intrigas"}
+    :master-of-magic {:nombre "Maestro de magia" :pagina 0 :texto "Maestro de magia"}
+    :master-of-myriad-forms {:nombre "Maestro de formas múltiples" :pagina 0 :texto "Maestro de formas múltiples"}
+    :master-of-tactics {:nombre "Maestro de tácticas" :pagina 0 :texto "Maestro de tácticas"}
+    :master-transmuter {:nombre "Maestro transmutador" :pagina 0 :texto "Maestro transmutador"}
+    :mastermind {:nombre "Mente maestra" :pagina 0 :texto "Mente maestra"}
+    :mastery-of-air {:nombre "Maestría del aire" :pagina 0 :texto "Maestría del aire"}
+    :mastery-of-air-psychic-focus {:nombre "Maestría del aire: Psychic Focus" :pagina 0 :texto "Maestría del aire: Psychic Focus"}
+    :mastery-of-death {:nombre "Maestría de la muerte" :pagina 0 :texto "Maestría de la muerte"}
+    :mastery-of-fire {:nombre "Maestría del fuego" :pagina 0 :texto "Maestría del fuego"}
+    :mastery-of-fire-psychic-focus {:nombre "Maestría del fuego: Psychic Focus" :pagina 0 :texto "Maestría del fuego: Psychic Focus"}
+    :mastery-of-force {:nombre "Maestría de la fuerza" :pagina 0 :texto "Maestría de la fuerza"}
+    :mastery-of-force-psychic-focus {:nombre "Maestría de la fuerza: Psychic Focus" :pagina 0 :texto "Maestría de la fuerza: Psychic Focus"}
+    :mastery-of-ice {:nombre "Maestría del hielo" :pagina 0 :texto "Maestría del hielo"}
+    :mastery-of-ice-psychic-focus {:nombre "Maestría del hielo: Psychic Focus" :pagina 0 :texto "Maestría del hielo: Psychic Focus"}
+    :mastery-of-light-and-darkness {:nombre "Maestría de la luz y las tinieblas" :pagina 0 :texto "Maestría de la luz y las tinieblas"}
+    :mastery-of-light-and-darkness-psychic-focus {:nombre "Maestría de la luz y las tinieblas: Psychic Focus" :pagina 0 :texto "Maestría de la luz y las tinieblas: Psychic Focus"}
+    :mastery-of-water {:nombre "Maestría del agua" :pagina 0 :texto "Maestría del agua"}
+    :mastery-of-water-psychic-focus {:nombre "Maestría del agua: Psychic Focus" :pagina 0 :texto "Maestría del agua: Psychic Focus"}
+    :mastery-of-weather {:nombre "Maestría del clima" :pagina 0 :texto "Maestría del clima"}
+    :mastery-of-weather-psychic-focus {:nombre "Maestría del clima: Psychic Focus" :pagina 0 :texto "Maestría del clima: Psychic Focus"}
+    :mastery-of-wood-and-earth {:nombre "Maestría de la madera y la tierra" :pagina 0 :texto "Maestría de la madera y la tierra"}
+    :mastery-of-wood-and-earth-psychic-focus {:nombre "Maestría de la madera y la tierra: Psychic Focus" :pagina 0 :texto "Maestría de la madera y la tierra: Psychic Focus"}
+    :mechanical-servant {:nombre "Servidor mecánico" :pagina 0 :texto "Servidor mecánico"}
+    :medium-armor-max-dex-bonus-of-3 {:nombre "Armadura media: Bono DEX máx. de 3" :pagina 0 :texto "Armadura media: Bono DEX máx. de 3"}
+    :medium-armor-stealthy {:nombre "Armadura media: Sigilosa" :pagina 0 :texto "Armadura media: Sigilosa"}
+    :melee-weapon {:nombre "Arma cuerpo a cuerpo" :pagina 0 :texto "Arma cuerpo a cuerpo"}
+    :memory-of-one-thousand-steps {:nombre "Memoria de mil pasos" :pagina 0 :texto "Memoria de mil pasos"}
+    :menacing-attack-maneuver {:nombre "Maniobra de ataque amenazante" :pagina 0 :texto "Maniobra de ataque amenazante"}
+    :mend-wounds {:nombre "Sanar heridas" :pagina 0 :texto "Sanar heridas"}
+    :mercenary-life {:nombre "Vida de mercenario" :pagina 0 :texto "Vida de mercenario"}
+    :mercenary-veteran {:nombre "Veterano mercenario" :pagina 0 :texto "Veterano mercenario"}
+    :merge-with-stone {:nombre "Fusionar con la piedra" :pagina 0 :texto "Fusionar con la piedra"}
+    :microscopic-form {:nombre "Forma microscópica" :pagina 0 :texto "Forma microscópica"}
+    :mighty-leap {:nombre "Salto poderoso" :pagina 0 :texto "Salto poderoso"}
     :feats {:nombre "Dotes" :pagina 0 :texto "Dotes"}
     :feature {:nombre "Rasgo" :pagina 0 :texto "Rasgo"}
     :feinting-attack-maneuver {:nombre "Feinting Attack Maniobra" :pagina 0 :texto "Feinting Attack Maniobra"}
