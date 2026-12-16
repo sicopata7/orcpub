@@ -1347,6 +1347,9 @@
   }
 
   :features {
+    :cunning-flourish {:nombre "Floreo Astuto" :pagina 0 :texto "Atacas dos veces cuando usas Floreo de Hoja."}
+    :curse-bringer {:nombre "Portador de Maldiciones" :pagina 0 :texto "Creas un gran espada especial como tu arma de pacto. Cuando reduces a una criatura maldita por tu Maldición de Hoja Negra a 0 PG con ella, puedes cambiar el objetivo de la maldición. Además, cuando impactas a una criatura con ella, puedes gastar una ranura de hechizo para infligir 2d8 de daño extra por nivel de ranura y reducir la velocidad del objetivo a 0 pies hasta el final de tu próximo turno."}
+    :curving-shot {:nombre "Disparo Curvo" :pagina 0 :texto "Cuando fallas con una flecha mágica, puedes volver a tirar el ataque contra otro objetivo a 60 pies o menos del original."}
     :barbed-hide {:nombre "Piel Espinosa" :pagina 0 :texto "Aumentas Constitución o Carisma en 1; haces protruir o retraer púas de tu piel que infligen 1d6 perforante mientras agarras."}
     :beasts-defense {:nombre "Defensa de las Bestias" :pagina 0 :texto "Tu compañero tiene ventaja en tiradas de salvación mientras pueda verte."}
     :corrosive-metabolism-psychic-focus {:nombre "Metabolismo Corrosivo: Foco Psíquico" :pagina 0 :texto "Resistencia al daño de ácido y veneno."}
