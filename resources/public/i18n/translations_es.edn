@@ -2695,6 +2695,118 @@
 
 
   :features {
+    :psi-points {:nombre "Puntos psiónicos" :pagina 0 :texto ""}
+    :quickened-spell {:nombre "Hechizo acelerado" :pagina 0 :texto ""}
+    :ritual-caster-spell-class {:nombre "Lanzador de rituales: Clase de hechizo" :pagina 0 :texto ""}
+    :speed {:nombre "Velocidad" :pagina 0 :texto ""}
+    :speed-10 {:nombre "Velocidad +10" :pagina 0 :texto ""}
+    :speed-dart {:nombre "Dardo de velocidad" :pagina 0 :texto ""}
+    :step-from-sight {:nombre "Pasar de la vista" :pagina 0 :texto ""}
+    :swimming-speed {:nombre "Velocidad de nado" :pagina 0 :texto ""}
+    :tool-proficiency-or-expertise {:nombre "Competencia en herramientas o experiencia" :pagina 0 :texto ""}
+    :toppling-shift {:nombre "Cambio derribador" :pagina 0 :texto ""}
+    :totemic-attunement-elk {:nombre "Sintonización tótem: Alce" :pagina 0 :texto ""}
+    :touch-of-death {:nombre "Toque de muerte" :pagina 0 :texto ""}
+    :touch-of-the-long-death {:nombre "Toque de la muerte larga" :pagina 0 :texto ""}
+    :tranquility {:nombre "Tranquilidad" :pagina 0 :texto ""}
+    :transposition {:nombre "Transposición" :pagina 0 :texto ""}
+    :tremor-sense {:nombre "Sentido de tremores" :pagina 0 :texto ""}
+    :trip-attack-maneuver {:nombre "Maniobra de ataque de derribo" :pagina 0 :texto ""}
+    :truesight {:nombre "Visión verdadera" :pagina 0 :texto ""}
+    :tuigan {:nombre "Tuigan" :pagina 0 :texto ""}
+    :twinned-spell {:nombre "Hechizo gemelo" :pagina 0 :texto ""}
+    :two-handaxes {:nombre "Dos hachas de mano" :pagina 0 :texto ""}
+    :two-humanoid-races {:nombre "Dos razas humanoides" :pagina 0 :texto ""}
+    :two-languages {:nombre "Dos idiomas" :pagina 0 :texto ""}
+    :two-martial-weapons {:nombre "Dos armas marciales" :pagina 0 :texto ""}
+    :two-shortswords {:nombre "Dos espadas cortas" :pagina 0 :texto ""}
+    :two-skills {:nombre "Dos habilidades" :pagina 0 :texto ""}
+    :two-tools {:nombre "Dos herramientas" :pagina 0 :texto ""}
+    :type {:nombre "Tipo" :pagina 0 :texto ""}
+    :ulutiun {:nombre "Ulutiun" :pagina 0 :texto ""}
+    :unbreakable-majesty {:nombre "Majestad inquebrantable" :pagina 0 :texto ""}
+    :unbreakable-will {:nombre "Voluntad inquebrantable" :pagina 0 :texto ""}
+    :unconscious {:nombre "Inconsciente" :pagina 0 :texto ""}
+    :undead-thralls {:nombre "Esclavos no muertos" :pagina 0 :texto ""}
+    :underdark {:nombre "Inframundo" :pagina 0 :texto ""}
+    :unearthed-arcana-a-trio-of-subclasses {:nombre "Arcano descubierto: Un trío de subclases" :pagina 0 :texto ""}
+    :unearthed-arcana-artificer {:nombre "Arcano descubierto: Artificiero" :pagina 0 :texto ""}
+    :unearthed-arcana-bard {:nombre "Arcano descubierto: Bardo" :pagina 0 :texto ""}
+    :unearthed-arcana-cleric {:nombre "Arcano descubierto: Clérigo" :pagina 0 :texto ""}
+    :unearthed-arcana-eberron {:nombre "Arcano descubierto: Eberron" :pagina 0 :texto ""}
+    :unearthed-arcana-feats {:nombre "Arcano descubierto: Dotes" :pagina 0 :texto ""}
+    :unearthed-arcana-feats-for-races {:nombre "Arcano descubierto: Dotes para razas" :pagina 0 :texto ""}
+    :unearthed-arcana-feats-for-skills {:nombre "Arcano descubierto: Dotes para habilidades" :pagina 0 :texto ""}
+    :unearthed-arcana-fighter {:nombre "Arcano descubierto: Guerrero" :pagina 0 :texto ""}
+    :unearthed-arcana-gothic-heroes {:nombre "Arcano descubierto: Héroes góticos" :pagina 0 :texto ""}
+    :unearthed-arcana-mystic {:nombre "Arcano descubierto: Místico" :pagina 0 :texto ""}
+    :unearthed-arcana-revised-class-options {:nombre "Arcano descubierto: Opciones de clase revisadas" :pagina 0 :texto ""}
+    :unearthed-arcana-revised-ranger {:nombre "Arcano descubierto: Guardabosques revisado" :pagina 0 :texto ""}
+    :unearthed-arcana-revised-subclasses {:nombre "Arcano descubierto: Subclases revisadas" :pagina 0 :texto ""}
+    :unearthed-arcana-sorcerer {:nombre "Arcano descubierto: Hechicero" :pagina 0 :texto ""}
+    :unearthed-arcana-starter-spells {:nombre "Arcano descubierto: Hechizos iniciales" :pagina 0 :texto ""}
+    :unearthed-arcana-warlock-and-wizard {:nombre "Arcano descubierto: Brujo y Mago" :pagina 0 :texto ""}
+    :unearthed-arcana-waterborne-adventures {:nombre "Arcano descubierto: Aventuras acuáticas" :pagina 0 :texto ""}
+    :unearthly-recovery {:nombre "Recuperación ultraterrenal" :pagina 0 :texto ""}
+    :unerrign-eye {:nombre "Ojo certero" :pagina 0 :texto ""}
+    :unsettling-aura {:nombre "Aura inquietante" :pagina 0 :texto ""}
+    :unwavering-eye {:nombre "Ojo inquebrantable" :pagina 0 :texto ""}
+    :urban-bounty-hunter {:nombre "Cazador de recompensas urbano" :pagina 0 :texto ""}
+    :uthgardt-tribe-member {:nombre "Miembro de la tribu Uthgardt" :pagina 0 :texto ""}
+    :variant-features {:nombre "Características variantes" :pagina 0 :texto ""}
+    :venom-strike {:nombre "Golpe venenoso" :pagina 0 :texto ""}
+    :venomous-blades {:nombre "Hojas venenosas" :pagina 0 :texto ""}
+    :venomous-words {:nombre "Palabras venenosas" :pagina 0 :texto ""}
+    :victory-before-battle {:nombre "Victoria antes de la batalla" :pagina 0 :texto ""}
+    :visions-of-despair {:nombre "Visiones de desesperación" :pagina 0 :texto ""}
+    :visions-of-disgust {:nombre "Visiones de repugnancia" :pagina 0 :texto ""}
+    :visions-of-distant-realms {:nombre "Visiones de reinos distantes" :pagina 0 :texto ""}
+    :voice-of-the-chain-master {:nombre "Voz del maestro de cadenas" :pagina 0 :texto ""}
+    :volley {:nombre "Andanada" :pagina 0 :texto ""}
+    :volos-guide-to-monsters {:nombre "Guía de Volo sobre monstruos" :pagina 0 :texto ""}
+    :wall-of-clouds {:nombre "Muro de nubes" :pagina 0 :texto ""}
+    :wall-of-repulsion {:nombre "Muro de repulsión" :pagina 0 :texto ""}
+    :wall-of-thunder {:nombre "Muro de trueno" :pagina 0 :texto ""}
+    :wall-of-wood {:nombre "Muro de madera" :pagina 0 :texto ""}
+    :wandering-eye {:nombre "Ojo errante" :pagina 0 :texto ""}
+    :wandering-mind {:nombre "Mente errante" :pagina 0 :texto ""}
+    :warforged {:nombre "Forjados en la guerra" :pagina 0 :texto ""}
+    :warhammer-master {:nombre "Maestro del martillo de guerra" :pagina 0 :texto ""}
+    :warhammer-master-feat {:nombre "Maestro del martillo de guerra (dote)" :pagina 0 :texto ""}
+    :warp-armor {:nombre "Armarte distorsionado" :pagina 0 :texto ""}
+    :warp-weapon {:nombre "Arma distorsionada" :pagina 0 :texto ""}
+    :water-sphere {:nombre "Esfera de agua" :pagina 0 :texto ""}
+    :water-whip {:nombre "Látigo de agua" :pagina 0 :texto ""}
+    :waterdhavian-noble {:nombre "Noble de Aguasprofundas" :pagina 0 :texto ""}
+    :watery-defense {:nombre "Defensa acuática" :pagina 0 :texto ""}
+    :watery-grasp {:nombre "Agarre acuático" :pagina 0 :texto ""}
+    :wave-of-rolling-earth {:nombre "Ola de tierra rodante" :pagina 0 :texto ""}
+    :way-of-the-drunken-master {:nombre "Camino del Maestro Borracho" :pagina 0 :texto ""}
+    :way-of-the-kensei {:nombre "Camino del Kensei" :pagina 0 :texto ""}
+    :way-of-the-long-death {:nombre "Camino de la Muerte Larga" :pagina 0 :texto ""}
+    :way-of-the-sun-soul {:nombre "Camino del Alma Solar" :pagina 0 :texto ""}
+    :weapon {:nombre "Arma" :pagina 0 :texto ""}
+    :weapon-proficiency {:nombre "Competencia con armas" :pagina 0 :texto ""}
+    :weapons {:nombre "Armas" :pagina 0 :texto ""}
+    :whirlwind {:nombre "Torbellino" :pagina 0 :texto ""}
+    :whirlwind-attack {:nombre "Ataque giratorio" :pagina 0 :texto ""}
+    :whispers-of-the-grave {:nombre "Susurros de la Tumba" :pagina 0 :texto ""}
+    :white {:nombre "Blanco" :pagina 0 :texto ""}
+    :wholeness-of-body {:nombre "Integridad del Cuerpo" :pagina 0 :texto ""}
+    :wildhunt {:nombre "Caza Salvaje" :pagina 0 :texto ""}
+    :wind-form {:nombre "Forma de Viento" :pagina 0 :texto ""}
+    :wind-soul {:nombre "Alma de Viento" :pagina 0 :texto ""}
+    :wind-step {:nombre "Paso de Viento" :pagina 0 :texto ""}
+    :wind-stream {:nombre "Corriente de Viento" :pagina 0 :texto ""}
+    :winged {:nombre "Alado" :pagina 0 :texto ""}
+    :wisdom {:nombre "Sabiduría" :pagina 0 :texto ""}
+    :witch-sight {:nombre "Vista de Bruja" :pagina 0 :texto ""}
+    :wonderous-inventions {:nombre "Inventos Maravillosos" :pagina 0 :texto ""}
+    :wooden-shield {:nombre "Escudo de Madera" :pagina 0 :texto ""}
+    :wooden-shield-or-simple-weapon {:nombre "Escudo de Madera o Arma Simple" :pagina 0 :texto ""}
+    :world-of-horror {:nombre "Mundo de Horror" :pagina 0 :texto ""}
+    :wrath-of-the-storm {:nombre "Ira de la Tormenta" :pagina 0 :texto ""}
+    :yuan-ti-pureblood {:nombre "Yuan-Ti Pura Sangre" :pagina 0 :texto ""}
     :wonder-maker {:nombre "Creador de Maravillas" :pagina 0 :texto "Aumenta Destreza o Inteligencia en 1; duplica el bonificador de competencia con herramientas de artilugio; opciones de dispositivo adicionales para tu Rasgo de Artilugio: alarma, calculadora, elevador, cronometrador, sensor meteorológico"}
     :orcish-fury-reaction {:nombre "Furia orca (reacción)" :pagina 0 :texto "Después de usar Resistencia implacable, realiza un ataque con arma."}
     :surge-of-action {:nombre "Oleada de acción" :pagina 0 :texto "Realiza la acción Correr o haz un ataque con arma."}
@@ -3842,7 +3954,7 @@
 
     :aasimar {:nombre "Aasimar" :pagina 0 :texto "Los aasimar descienden de seres celestiales. Tienen visión en la oscuridad y, a partir del 3º nivel, pueden transformarse en su forma celestial una vez por cada descanso largo."}
 
-    :ability-score-improvement-or-feat {:nombre "Mejora de puntuación de característica o dote" :pagina 0 :texto "Al alcanzar los niveles 4, 8, 12, 16 y 19, puedes aumentar una puntuación de característica en 2, o dos puntuaciones en 1 cada una (hasta un máximo de 20), o bien elegir una dote."}
+    :ability-score-improvement-or-feat {:nombre "Mejora de puntuación de característica o dote" :pagina 0 :texto "Al alcanzar los niveles 4.?, 8.?, 12.?, 16.? y 19, puedes aumentar una puntuación de característica en 2, o dos puntuaciones en 1 cada una (hasta un máximo de 20), o bien elegir una dote."}
 
     :ability-score-increase {:nombre "Aumento de puntuación de característica" :pagina 0 :texto "Puedes aumentar una puntuación de característica en 2, o dos puntuaciones en 1 cada una, hasta un máximo de 20."}
 
