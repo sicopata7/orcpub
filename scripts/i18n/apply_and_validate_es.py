@@ -61,7 +61,7 @@ def main():
             skipped += 1
             continue
         c = dict(c)
-        for k in ("target", "section", "key", "nombre_span", "texto_span", "path"):
+        for k in ("target", "section", "key", "nombre_span", "texto_span", "path", "en_text"):
             if p.get(k) is not None or k in ("nombre_span", "texto_span"):
                 c[k] = p.get(k)
         fresh.append(c)
@@ -95,11 +95,11 @@ def main():
             if ns and c.get("es_name"):
                 trans_repl.append((ns[0], ns[1], edn_quote(c["es_name"])))
                 applied["edn_nombre"] += 1
-            if ts and c.get("es_text"):
-                trans_repl.append((ts[0], ts[1], edn_quote(c["es_text"])))
+            if ts and (c.get("es_text") or (c.get("es_text") == "" and not (c.get("en_text") or "").strip())):
+                trans_repl.append((ts[0], ts[1], edn_quote(c.get("es_text") or "")))
                 applied["edn_texto"] += 1
-            if not ts and c.get("es_text"):
-                new_edn.append((c["section"], c["key"], c["es_name"], c["es_text"]))
+            if not ns and not ts and (c.get("es_name") or c.get("es_text")):
+                new_edn.append((c["section"], c["key"], c["es_name"], c.get("es_text") or ""))
                 applied["edn_nuevas"] += 1
         else:
             ns, ts = c.get("nombre_span"), c.get("texto_span")

@@ -10,12 +10,16 @@ Razones: "pdf_garbage", "spanglish", "untranslated_srd".
 import re
 
 # Palabras funcionales inglesas (del prompt + frecuentes en el SRD de 5e).
+# Nota: se excluyen palabras que colisionan con formas verbales españolas comunes:
+# "has" (2ª pers. sing. de haber), "have" (subjuntivo), "is" (ser/estar),
+# "do" (hacer), "did" (hice), "was" (fui), "were" (fui), "am" (amo),
+# "been" (sido), "being" (siendo), "are" (área), "were" (veré).
 ENGLISH_FUNC = [
     "you", "can", "the", "with", "and", "from", "within", "until", "target",
     "creature", "spell", "cast", "turn", "turns", "level", "ability",
     "saving", "throw", "damage", "hit", "points", "immune", "disease",
     "action", "bonus", "reaction", "speed", "feet", "range", "duration",
-    "your", "this", "that", "when", "while", "if", "have", "has", "make",
+    "your", "this", "that", "when", "while", "if", "make",
     "must", "each", "other", "such", "than", "then", "into", "onto",
     "after", "before", "during", "against", "between", "through", "without",
     "instead", "also", "only", "any", "all", "both", "more", "most", "its",
@@ -50,18 +54,20 @@ segun tal tales
 SPANISH_CHARS_RE = re.compile(r"[áéíóúñÁÉÍÓÚÑ¿¡]")
 
 # Palabras de 1-3 letras validas solas en espanol (para no marcar "de la").
+# Ampliado con palabras funcionales muy frecuentes que causan falsos positivos
+# en split_word_hits (que, de, en, la, el, por, para, con, sin, ver, por, Don, CA, si).
 STOPWORDS_SHORT = set("""
 a al de del en el la lo los las un una y o u e es se si te tu mi me os
 ya do da di le li ne ni no ha he hi ho su va vi
+que con por para sin ver don ca sus sus tus mis mis
 """.split())
 
 # Encabezados de tabla / columnas de PDF incrustados.
+# "tabla de la/el", "nivel de espacio", "Trucos conocidos", "Conjuros conocidos/preparados"
+# son frases legítimas en español; solo marcar patrones inequívocos de tablas PDF.
 TABLE_HEADERS = [
     r"espacios de conjuro por (cada )?nivel",
-    r"tru[cs]os conocidos",
-    r"conjuros (conocidos|preparados)",
-    r"nivel de (lanzador|espacio)",
-    r"tabla de (progresion|el|la)",
+    r"tabla de progresion",
     r"dados de golpe por nivel",
     r"bonificador por competencia por nivel",
 ]
@@ -72,7 +78,8 @@ NUM_PROG_RE = re.compile(r"\b[0-9lI]{1,2}(?:[ ,;/]+[0-9lI]{1,2}){3,}\b")
 # Rangos de tabla de nombres aleatorios: "26-34 ... 35-42 ... 97-00".
 RANGE_RE = re.compile(r"\b\d{1,3}-\d{2,3}\b")
 # Puntillados de indice de PDF: ". . . 69" o "...".
-DOTLEADER_RE = re.compile(r"(?:\.\s*){3,}|\.{3,}")
+# Excluye puntos suspensivos legítimos al final de texto o seguidos de espacio.
+DOTLEADER_RE = re.compile(r"(?:\.\s*){3,}(?=\d)|\.{3,}(?=\d)")
 # Tiradas de caracteristicas en bloque: "FUE DES CON INT SAB CAR 21 (+5)...".
 ABILITY_RUN_RE = re.compile(r"\b(?:FUE|DES|CON|INT|SAB|CAR)\b(?:\s+(?:FUE|DES|CON|INT|SAB|CAR)\b){2,}")
 STAT_RUN_RE = re.compile(r"\b\d{1,3}\s*\([+-]\d+\)(?:\s+\d{1,3}\s*\([+-]\d+\)){2,}")
@@ -142,7 +149,11 @@ def split_word_hits(text, corpus_words):
         return hits
     for m in SPLIT_RE.finditer(text):
         a, b = m.group(1), m.group(2)
-        if a.lower() in STOPWORDS_SHORT:
+        a_norm = _norm_word(a)
+        b_norm = _norm_word(b)
+        if a_norm in STOPWORDS_SHORT:
+            continue
+        if a_norm in {"ser", "oir", "dar"} and b_norm in {"lo", "la", "los", "las", "le", "les"}:
             continue
         joined = _norm_word(a + b)
         if len(joined) >= 4 and corpus_words.get(joined, 0) >= 2:
