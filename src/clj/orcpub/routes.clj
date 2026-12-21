@@ -743,10 +743,14 @@
                                    e))))
         
         {:keys [image-url image-url-failed faction-image-url faction-image-url-failed spells-known custom-spells spell-save-dcs spell-attack-mods print-spell-cards? print-character-sheet-style? print-spell-card-dc-mod? print-card-back-logo? card-back-logo-faded? print-bw? bw-faded? character-name class-level player-name flatten? pdf-lang]} fields
-        ;; Normalize print-character-sheet-style?: nil / "" / unknown -> "1"
+        ;; Normalize print-character-sheet-style?: nil / "" / unknown -> 1
         ;; Only styles 1-4 have template PDFs (style 0 has none -> NPE at .openStream).
-        print-character-sheet-style? (let [s (str print-character-sheet-style?)]
-                                       (if (#{"1" "2" "3" "4"} s) s "1"))
+        print-character-sheet-style? (case (str print-character-sheet-style?)
+                                       "1" 1
+                                       "2" 2
+                                       "3" 3
+                                       "4" 4
+                                       1)
 
         ;; Printer-friendly mode: monochrome spell-card icons + a forced solid-black
         ;; card-back logo (no color anywhere on the cards). bw-faded? picks the
