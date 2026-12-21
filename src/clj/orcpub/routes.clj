@@ -743,6 +743,10 @@
                                    e))))
         
         {:keys [image-url image-url-failed faction-image-url faction-image-url-failed spells-known custom-spells spell-save-dcs spell-attack-mods print-spell-cards? print-character-sheet-style? print-spell-card-dc-mod? print-card-back-logo? card-back-logo-faded? print-bw? bw-faded? character-name class-level player-name flatten? pdf-lang]} fields
+        ;; Normalize print-character-sheet-style?: nil / "" / unknown -> "1"
+        ;; Only styles 1-4 have template PDFs (style 0 has none -> NPE at .openStream).
+        print-character-sheet-style? (let [s (str print-character-sheet-style?)]
+                                       (if (#{"1" "2" "3" "4"} s) s "1"))
 
         ;; Printer-friendly mode: monochrome spell-card icons + a forced solid-black
         ;; card-back logo (no color anywhere on the cards). bw-faded? picks the
@@ -765,14 +769,19 @@
         sheet2 (str "fillable-char-sheetstyle-" print-character-sheet-style? "-2-spells.pdf")
         sheet1 (str "fillable-char-sheetstyle-" print-character-sheet-style? "-1-spells.pdf")
         sheet0 (str "fillable-char-sheetstyle-" print-character-sheet-style? "-0-spells.pdf")
-        input (.openStream (io/resource (cond
-                                          (find fields :spellcasting-class-6) sheet6
-                                          (find fields :spellcasting-class-5) sheet5
-                                          (find fields :spellcasting-class-4) sheet4
-                                          (find fields :spellcasting-class-3) sheet3
-                                          (find fields :spellcasting-class-2) sheet2
-                                          (find fields :spellcasting-class-1) sheet1
-                                          :else sheet0)))
+        input (let [tmpl (cond
+                           (find fields :spellcasting-class-6) sheet6
+                           (find fields :spellcasting-class-5) sheet5
+                           (find fields :spellcasting-class-4) sheet4
+                           (find fields :spellcasting-class-3) sheet3
+                           (find fields :spellcasting-class-2) sheet2
+                           (find fields :spellcasting-class-1) sheet1
+                           :else sheet0)
+                  res  (io/resource tmpl)]
+                (if res
+                  (.openStream res)
+                  (throw (ex-info "PDF template not found on classpath"
+                                  {:error :missing-pdf-template :template tmpl}))))
         output (ByteArrayOutputStream.)
         filename (cond
                    (and (s/blank? player-name) (s/blank? character-name)) "character.pdf"
