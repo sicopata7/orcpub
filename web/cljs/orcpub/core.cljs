@@ -76,8 +76,8 @@
 (autosave-fx/init-template-cache!)
 
 (def pages
-  {nil views-2/splash-page
-   routes/default-route views-2/splash-page
+  {nil views/character-list
+   routes/default-route views/character-list
    routes/dnd-e5-orcacle-page-route views/orcacle-page
    routes/dnd-e5-char-builder-route ch/character-builder
    routes/dnd-e5-newb-char-builder-route views/newb-character-builder-page

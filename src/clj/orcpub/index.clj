@@ -8,6 +8,9 @@
             [orcpub.fork.integrations :as integrations]
             [environ.core :refer [env]]))
 
+(defonce asset-version
+  (str (System/currentTimeMillis)))
+
 (def homebrew-url
   "URL to fetch server-hosted .orcbrew plugins from on first load.
    Set LOAD_HOMEBREW_URL to enable (e.g. \"/homebrew.orcbrew\" or a full URL).
@@ -152,10 +155,10 @@ html {
        [:div.h-full {:style "display:flex;justify-content:space-around"}
         [:img {:src "/image/spiral.gif"
                :style "height:200px;width:200px;margin-top:200px"}]])]
-    (include-css "/css/compiled/styles.css")
+    (include-css (str "/css/compiled/styles.css?v=" asset-version))
     ;; Dev mode uses Report-Only CSP (logs violations but doesn't block)
     ;; Prod mode uses enforcing CSP with nonces
-    (script-tag {:src "/js/compiled/orcpub.js" :nonce nonce})
+    (script-tag {:src (str "/js/compiled/orcpub.js?v=" asset-version) :nonce nonce})
     (script-tag {:src "/js/cookies.js" :nonce nonce})
     (include-css "/assets/font-awesome/5.13.1/css/all.min.css")
     (include-css "https://fonts.googleapis.com/css?family=Open+Sans")

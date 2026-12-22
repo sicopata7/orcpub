@@ -295,7 +295,7 @@
                ;; nothing to heal (some other corruption) -> normal fallback
                (handle-unreadable local-storage-key stored-str e)))))))
 
-(def default-route route-map/dnd-e5-char-builder-route)
+(def default-route route-map/dnd-e5-char-list-page-route)
 
 (defn parse-route []
   (let [route (when js/window.location

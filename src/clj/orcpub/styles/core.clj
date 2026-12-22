@@ -811,7 +811,10 @@
     [:.app-header-bar
      {:min-height (px 50)
       :backdrop-filter :none
-      :-webkit-backdrop-filter :none}]
+      :-webkit-backdrop-filter :none}
+     [:img.h-60 {:height (px 28) :width :auto :max-width (px 115)}]
+     [:.flex.justify-cont-s-b.align-items-c.w-100-p.p-l-20.p-r-20.h-100-p
+      {:padding-left (px 10) :padding-right (px 10)}]]
     [:.app-header-menu
      {:flex-grow 1}]
     [:.content
